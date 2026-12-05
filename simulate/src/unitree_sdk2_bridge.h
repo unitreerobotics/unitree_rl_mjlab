@@ -14,6 +14,7 @@
 #include <cstdlib>
 #include <cstring>
 #include <iostream>
+#include <atomic>
 #include <mutex>
 
 #include "param.h"
@@ -173,6 +174,13 @@ protected:
     int num_motor_ = 0;
     int dim_motor_sensor_ = 0;
 
+public:
+    // Set once a lowcmd with stiffness (kp > 0) arrives, i.e. the controller holds the joints.
+    // Used by `start_paused: 2` to start physics only then.
+    std::atomic<bool> controller_engaged_{false};
+
+protected:
+
     mjModel* mj_model_ = nullptr;
     mjData* mj_data_ = nullptr;
     std::recursive_mutex* sim_mtx_ = nullptr;
@@ -236,6 +244,7 @@ public:
             std::lock_guard<std::mutex> lock(lowcmd->mutex_);
             for (int i = 0; i < num_motor_; ++i) {
                 const auto& m = lowcmd->msg_.motor_cmd()[i];
+                if (m.kp() > 0.0f) controller_engaged_ = true;
                 mj_data_->ctrl[i] =
                     m.tau() +
                     m.kp() * (m.q() - mj_data_->sensordata[i]) +

@@ -26,6 +26,7 @@ inline struct SimulationConfig
     int print_scene_information = 0;
 
     int enable_elastic_band = 0;
+    int start_paused = 0;
     std::atomic<int> band_attached_link{-1};
 
     void load_from_yaml(const std::string &filename)
@@ -43,6 +44,7 @@ inline struct SimulationConfig
             joystick_bits = cfg["joystick_bits"].as<int>();
             print_scene_information = cfg["print_scene_information"].as<int>();
             enable_elastic_band = cfg["enable_elastic_band"].as<int>();
+            if (cfg["start_paused"]) start_paused = cfg["start_paused"].as<int>();
         }
         catch (const std::exception& e)
         {

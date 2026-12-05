@@ -1,5 +1,7 @@
 #pragma once
 
+#include <functional>
+
 #include "Types.h"
 #include "param.h"
 #include "FSM/BaseState.h"
@@ -55,6 +57,9 @@ public:
 
     void pre_run() override
     {
+        // Optional hook run before the joystick is parsed (e.g. merge virtual remote keys
+        // for automated sim tests). Unset by default: no effect on existing robots.
+        if(pre_update_hook) pre_update_hook();
         lowstate->update();
         if(keyboard) keyboard->update();
         lowcmd->lock();
@@ -68,4 +73,5 @@ public:
     static std::unique_ptr<LowCmd_t> lowcmd;
     static std::shared_ptr<LowState_t> lowstate;
     static std::shared_ptr<Keyboard> keyboard;
+    inline static std::function<void()> pre_update_hook = nullptr;
 };

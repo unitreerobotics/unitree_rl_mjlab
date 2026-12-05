@@ -6,6 +6,8 @@ robot_scene: "src/assets/robots/unitree_g1/xmls/scene_g1.xml"
 #robot_scene: "src/assets/robots/unitree_h1_2/xmls/scene_h1_2.xml"
 #robot: "h2"
 #robot_scene: "src/assets/robots/unitree_h2/xmls/scene_h2.xml"
+#robot: "h2x"   # H2X 25p9 (deploy/robots/h2x); also set enable_elastic_band: 1
+#robot_scene: "deploy/robots/h2x/sim/scene_h2x_sim.xml"
 #robot: "go2"
 #robot_scene: "src/assets/robots/unitree_go2/xmls/scene_go2.xml"
 #robot: "a2"
@@ -22,3 +24,5 @@ joystick_bits: 16 # Some game controllers may only have 8-bit accuracy
 print_scene_information: 1 # Print link, joint and sensors information of robot
 
 enable_elastic_band: 0 # Virtual spring band, used for lifting h1
+
+start_paused: 0 # 0 run at once | 1 start paused, press Space to run | 2 start paused, run once the controller commands stiffness

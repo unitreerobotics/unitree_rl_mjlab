@@ -451,6 +451,19 @@ namespace
         std::this_thread::sleep_for(std::chrono::milliseconds(1));
       }
 
+      // start_paused: 2 -> stay paused until the controller commands joint stiffness
+      if (param::config.start_paused == 2 && !sim.run)
+      {
+        std::lock_guard<std::mutex> bridge_lock(bridge_mtx);
+        static bool started = false;
+        if (!started && g_bridge && g_bridge->controller_engaged_.load())
+        {
+          started = true;
+          sim.run = 1;
+          std::printf("controller engaged (lowcmd kp > 0): physics running\n");
+        }
+      }
+
       {
         // lock the sim mutex
         const std::unique_lock<std::recursive_mutex> lock(sim.mtx);
@@ -751,6 +764,8 @@ int main(int argc, char **argv)
     std::make_unique<mj::GlfwAdapter>(),
     &cam, &opt, &pert, /* is_passive = */ false);
   g_sim = sim.get();
+  if (param::config.start_paused >= 1)
+    sim->run = 0;  // 1: press Space to run; 2: run once the controller commands stiffness (lowcmd kp > 0)
 
   std::thread unitree_thread(UnitreeSdk2BridgeThread, sim.get());
 

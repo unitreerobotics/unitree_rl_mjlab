@@ -1,0 +1,115 @@
+# H2X (25p9) SuperMimic deployment.
+# Motor slots follow the Unitree SDK order: legs 0-11, waist 12-14, left arm 15-18 + wrist 19-21,
+# right arm 22-25 + wrist 26-28, head pitch 29, head yaw 30.
+#
+# Keys (remote): L2 + Up  -> FixStand (stable position-controlled stand)
+#                R2 + A   -> SuperMimic (plays the motion, then returns to FixStand)
+#                L2 + B   -> Passive (damping) at any time
+
+# Merge rt/virtual_remote_keys into the remote buttons (scripted sim2sim tests only).
+# Keep false on the robot; for tests set it here or export H2X_VIRTUAL_KEYS=1.
+virtual_remote_keys: false
+
+FSM:
+  _: # enabled fsms
+    Passive:
+      id: 1
+    FixStand:
+      id: 2
+    SuperMimic:
+      id: 3
+      type: SuperMimic
+
+  Passive:
+    transitions:
+      FixStand: LT + up.on_pressed
+    mode: [
+      1, 1, 1, 1, 1, 1,
+      1, 1, 1, 1, 1, 1,
+      1, 1, 1,
+      1, 1, 1, 1, 1, 1, 1,
+      1, 1, 1, 1, 1, 1, 1,
+      1, 1,
+    ]
+    kd: [
+      3, 3, 3, 3, 3, 3,
+      3, 3, 3, 3, 3, 3,
+      3, 3, 3,
+      3, 3, 3, 3, 3, 3, 3,
+      3, 3, 3, 3, 3, 3, 3,
+      1, 1,
+    ]
+
+  # Position-controlled stand that holds H2X up by itself (no policy). The pose is a balanced
+  # walking-ready stance (knees ~19 deg, feet slightly apart, CoM over the feet); the legs are stiff
+  # enough for 67.6 kg (ankle stiffness of both feet > m*g*h ~ 600 Nm/rad). The targets include
+  # the gravity sag of this PD, so the measured pose settles on the stance itself.
+  # In simulation it stands indefinitely and rejects 80 N torso pushes; peak torque ~1/3 of the limits.
+  FixStand:
+    transitions:
+      Passive: LT + B.on_pressed
+      SuperMimic: RT + A.on_pressed
+    kp: [
+      440.000, 569.770, 569.770, 569.770, 800.000, 800.000,
+      440.000, 569.770, 569.770, 569.770, 800.000, 800.000,
+      99.098, 198.197, 198.197,
+      99.098, 75.082, 75.082, 75.082, 100.000, 100.000, 100.000,
+      99.098, 75.082, 75.082, 75.082, 100.000, 100.000, 100.000,
+      100.000, 100.000,
+    ]
+    kd: [
+      30.000, 36.272, 36.272, 36.272, 51.200, 51.200,
+      30.000, 36.272, 36.272, 36.272, 51.200, 51.200,
+      6.309, 12.618, 12.618,
+      6.309, 4.780, 4.780, 4.780, 5.000, 5.000, 5.000,
+      6.309, 4.780, 4.780, 4.780, 5.000, 5.000, 5.000,
+      5.000, 5.000,
+    ]
+    ts: [0, 3]
+    qs: [
+      [],
+      [
+      -0.2004, 0.0675, -0.0061, 0.3391, -0.1686, -0.0692,
+      -0.2044, -0.0671, 0.0054, 0.3378, -0.1563, 0.0713,
+      0.0001, 0.0004, 0.0204,
+      0.1624, 0.1676, 0.0253, 1.1973, 0.0000, 0.0000, 0.0000,
+      0.1620, -0.1687, -0.0260, 1.2000, 0.0000, 0.0000, 0.0000,
+      0.0000, 0.0000,
+      ]
+    ]
+
+  # SuperMimic-GenCoord-H2X policy (run 2026-12-04_12-29-45_h2x_v4b_resume, model_00023000).
+  # Joint order, kp/kd, default pose and action scales come from the ONNX metadata; the reference
+  # motion from the training npz (LAFAN1 walk1_subject2 retargeted to H2X).
+  SuperMimic:
+    transitions:
+      Passive: LT + B.on_pressed
+    policy: config/policy/supermimic/walk1_subject2/exported/policy_motion.onnx
+    motion_file: config/policy/supermimic/walk1_subject2/params/walk1_subject2.npz
+    # 27 s segment (7.8 s - 34.8 s of the reference): starts and ends quasi-static in double
+    # support near the FixStand pose, so FixStand can hand over and take the robot back.
+    start_frame: 389
+    play_frames: 1350
+    entry_blend_s: 0.5
+    end_state: FixStand
+    ref_deviation: {enable: true, grav_z: -0.5, frames: 5, grace_ticks: 25}
+    tilt_grav_z: -0.5
+    record_dir: log/supermimic
+    # Arms follow the reference directly (not the policy action), with stiffer gains.
+    direct_reference_joints: [
+      left_shoulder_pitch_joint, left_shoulder_roll_joint, left_shoulder_yaw_joint, left_elbow_joint,
+      right_shoulder_pitch_joint, right_shoulder_roll_joint, right_shoulder_yaw_joint, right_elbow_joint,
+    ]
+    # Gain overrides {joint: [kp, kd]} on top of the training gains. head_pitch is stiffer so the
+    # head does not droop; head_yaw keeps the training gains (with kd ~10 its small inertia
+    # rings under the simulator's 1 kHz PD).
+    gain_override:
+      head_pitch_joint: [100.5, 10.9]
+      left_shoulder_pitch_joint: [200.0, 12.0]
+      left_shoulder_roll_joint: [180.0, 10.0]
+      left_shoulder_yaw_joint: [180.0, 10.0]
+      left_elbow_joint: [150.0, 8.0]
+      right_shoulder_pitch_joint: [200.0, 12.0]
+      right_shoulder_roll_joint: [180.0, 10.0]
+      right_shoulder_yaw_joint: [180.0, 10.0]
+      right_elbow_joint: [150.0, 8.0]
