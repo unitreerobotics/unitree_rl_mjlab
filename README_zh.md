@@ -10,6 +10,8 @@ Mjlab 结合了 [Isaac Lab](https://github.com/isaac-sim/IsaacLab) 的成熟高�
 [MuJoCo](https://github.com/google-deepmind/mujoco_warp) 的高精度物理引擎，
 为强化学习机器人研究与 Sim-to-Real（仿真到实机） 部署提供了一个轻量化、模块化的框架。
 
+基于 [SuperMimic](https://github.com/HybridRobotics/supermimic) 的 H2X 全身动作跟踪见 [`supermimic`](https://github.com/unitreerobotics/unitree_rl_mjlab/tree/supermimic) 分支，包含训练与部署。
+
 <div align="center">
 
 | <div align="center">  MuJoCo </div>                                                                                                                                           | <div align="center"> Physical </div>                                                                                                                                               |

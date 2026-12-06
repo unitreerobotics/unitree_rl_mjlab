@@ -11,6 +11,8 @@ with best-in-class [MuJoCo](https://github.com/google-deepmind/mujoco_warp)
 physics to provide lightweight, modular abstractions for RL robotics research
 and sim-to-real deployment.
 
+H2X whole-body motion tracking with [SuperMimic](https://github.com/HybridRobotics/supermimic) is available on the [`supermimic`](https://github.com/unitreerobotics/unitree_rl_mjlab/tree/supermimic) branch, covering training and deployment.
+
 <div align="center">
 
 | <div align="center">  MuJoCo </div>                                                                                                                                           | <div align="center"> Physical </div>                                                                                                                                               |
