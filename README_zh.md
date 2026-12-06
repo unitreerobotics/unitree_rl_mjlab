@@ -207,11 +207,9 @@ $PY src/supermimic/scripts/clip_motion_to_limits.py SuperMimic-GenCoord-H2X \
 
 左侧为仿真（MuJoCo），右侧为实物。点击动图可查看完整视频（约 20–23 s）。
 
-| 行走转身 | 推拳行走 |
+| 推拳行走 | 抱头舞蹈 |
 |---|---|
-| [![行走转身](supermimic_H2X/video/compare/1_walk_turn.gif)](supermimic_H2X/video/compare/1_walk_turn.mp4) | [![推拳行走](supermimic_H2X/video/compare/2_push_fist_walk.gif)](supermimic_H2X/video/compare/2_push_fist_walk.mp4) |
-| **双臂前推** | **抱头舞蹈** |
-| [![双臂前推](supermimic_H2X/video/compare/3_push_arms_forward.gif)](supermimic_H2X/video/compare/3_push_arms_forward.mp4) | [![抱头舞蹈](supermimic_H2X/video/compare/4_dance_hand_head.gif)](supermimic_H2X/video/compare/4_dance_hand_head.mp4) |
+| [![推拳行走](supermimic_H2X/video/compare/2_push_fist_walk.gif)](supermimic_H2X/video/compare/2_push_fist_walk.mp4) | [![抱头舞蹈](supermimic_H2X/video/compare/4_dance_hand_head.gif)](supermimic_H2X/video/compare/4_dance_hand_head.mp4) |
 | **挥手下蹲** | **大幅扭转** |
 | [![挥手下蹲](supermimic_H2X/video/compare/5_dance_wave_squat.gif)](supermimic_H2X/video/compare/5_dance_wave_squat.mp4) | [![大幅扭转](supermimic_H2X/video/compare/6_dance_big_twist.gif)](supermimic_H2X/video/compare/6_dance_big_twist.mp4) |
 

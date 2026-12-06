@@ -220,11 +220,9 @@ $PY src/supermimic/scripts/clip_motion_to_limits.py SuperMimic-GenCoord-H2X \
 
 Left: simulation (MuJoCo); right: real robot. Click a GIF for the full video (about 20–23 s).
 
-| Walk and turn | Walk with raised fists |
+| Walk with raised fists | Dance, hand on head |
 |---|---|
-| [![Walk and turn](supermimic_H2X/video/compare/1_walk_turn.gif)](supermimic_H2X/video/compare/1_walk_turn.mp4) | [![Walk with raised fists](supermimic_H2X/video/compare/2_push_fist_walk.gif)](supermimic_H2X/video/compare/2_push_fist_walk.mp4) |
-| **Push with both arms** | **Dance, hand on head** |
-| [![Push with both arms](supermimic_H2X/video/compare/3_push_arms_forward.gif)](supermimic_H2X/video/compare/3_push_arms_forward.mp4) | [![Dance, hand on head](supermimic_H2X/video/compare/4_dance_hand_head.gif)](supermimic_H2X/video/compare/4_dance_hand_head.mp4) |
+| [![Walk with raised fists](supermimic_H2X/video/compare/2_push_fist_walk.gif)](supermimic_H2X/video/compare/2_push_fist_walk.mp4) | [![Dance, hand on head](supermimic_H2X/video/compare/4_dance_hand_head.gif)](supermimic_H2X/video/compare/4_dance_hand_head.mp4) |
 | **Dance, wave and squat** | **Dance with large twists** |
 | [![Dance, wave and squat](supermimic_H2X/video/compare/5_dance_wave_squat.gif)](supermimic_H2X/video/compare/5_dance_wave_squat.mp4) | [![Dance with large twists](supermimic_H2X/video/compare/6_dance_big_twist.gif)](supermimic_H2X/video/compare/6_dance_big_twist.mp4) |
 
