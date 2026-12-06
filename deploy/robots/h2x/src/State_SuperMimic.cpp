@@ -7,6 +7,7 @@
 #include <cstring>
 #include <ctime>
 #include <filesystem>
+#include <map>
 #include <sstream>
 
 namespace
@@ -187,7 +188,14 @@ Eigen::Matrix3f refRotation(const float* q) { return Eigen::Quaternionf(q[0], q[
 State_SuperMimic::State_SuperMimic(int state_mode, std::string state_string)
 : FSMState(state_mode, state_string)
 {
-    auto cfg = param::config["FSM"][state_string];
+    // Settings = FSM.SuperMimic_common (shared by all SuperMimic states) overlaid with the
+    // state's own block, so several motions only list what differs (motion, policy, frames).
+    YAML::Node cfg(YAML::NodeType::Map);
+    if (const auto common = param::config["FSM"]["SuperMimic_common"]; common && common.IsMap())
+        for (const auto& it : common)
+            cfg[it.first.as<std::string>()] = YAML::Clone(it.second);
+    for (const auto& it : param::config["FSM"][state_string])
+        cfg[it.first.as<std::string>()] = YAML::Clone(it.second);
     auto resolve = [](std::string p) {
         std::filesystem::path path(p);
         return (path.is_absolute() ? path : param::proj_dir / path).string();
@@ -251,10 +259,17 @@ State_SuperMimic::State_SuperMimic(int state_mode, std::string state_string)
 
 void State_SuperMimic::loadPolicy(const std::string& path)
 {
-    Ort::SessionOptions opts;
-    opts.SetIntraOpNumThreads(1);
-    opts.SetGraphOptimizationLevel(ORT_ENABLE_EXTENDED);
-    session_ = std::make_unique<Ort::Session>(env_, path.c_str(), opts);
+    static Ort::Env env(ORT_LOGGING_LEVEL_WARNING, "supermimic");
+    static std::map<std::string, std::shared_ptr<Ort::Session>> cache;
+    auto& cached = cache[std::filesystem::weakly_canonical(path).string()];
+    if (!cached)
+    {
+        Ort::SessionOptions opts;
+        opts.SetIntraOpNumThreads(1);
+        opts.SetGraphOptimizationLevel(ORT_ENABLE_EXTENDED);
+        cached = std::make_shared<Ort::Session>(env, path.c_str(), opts);
+    }
+    session_ = cached;
     Ort::AllocatorWithDefaultOptions alloc;
     for (size_t i = 0; i < session_->GetInputCount(); ++i)
         input_names_.push_back(session_->GetInputNameAllocated(i, alloc).get());
@@ -315,23 +330,32 @@ void State_SuperMimic::loadPolicy(const std::string& path)
 
 void State_SuperMimic::loadMotion(const std::string& path)
 {
-    const NpyArray jp = npzLoad(path, "joint_pos");
-    frames_ = static_cast<int>(jp.shape[0]);
-    if (jp.shape.size() != 2 || jp.shape[1] != kJoints)
-        throw std::runtime_error("SuperMimic: npz joint_pos must be [N, 31]");
-    ref_q_ = npyFloats(jp);
-    ref_dq_ = npyFloats(npzLoad(path, "joint_vel"));
-    ref_quat_ = npyFloats(npzLoad(path, "root_quat_w"));
-    if (ref_dq_.size() != ref_q_.size() || ref_quat_.size() != static_cast<size_t>(frames_) * 4)
-        throw std::runtime_error("SuperMimic: npz array sizes inconsistent");
-    const float fps = npyFloats(npzLoad(path, "fps"))[0];
-    if (std::abs(fps * step_dt_ - 1.0f) > 1e-3f)
-        throw std::runtime_error("SuperMimic: motion fps must be 50");
-    const auto names = npyStrings(npzLoad(path, "joint_names"));
-    for (int j = 0; j < kJoints; ++j)
-        if (names[j] != kSdkNames[sdk_of_[j]])
-            throw std::runtime_error("SuperMimic: npz joint order differs from ONNX metadata at " + names[j]);
-    spdlog::info("SuperMimic: motion {} ({} frames, {:.1f}s)", path, frames_, frames_ / fps);
+    static std::map<std::string, std::shared_ptr<const RefMotion>> cache;
+    auto& cached = cache[std::filesystem::weakly_canonical(path).string()];
+    if (!cached)
+    {
+        auto m = std::make_shared<RefMotion>();
+        const NpyArray jp = npzLoad(path, "joint_pos");
+        if (jp.shape.size() != 2 || jp.shape[1] != kJoints)
+            throw std::runtime_error("SuperMimic: npz joint_pos must be [N, 31]");
+        m->frames = static_cast<int>(jp.shape[0]);
+        m->q = npyFloats(jp);
+        m->dq = npyFloats(npzLoad(path, "joint_vel"));
+        m->quat = npyFloats(npzLoad(path, "root_quat_w"));
+        if (m->dq.size() != m->q.size() || m->quat.size() != static_cast<size_t>(m->frames) * 4)
+            throw std::runtime_error("SuperMimic: npz array sizes inconsistent");
+        const float fps = npyFloats(npzLoad(path, "fps"))[0];
+        if (std::abs(fps * step_dt_ - 1.0f) > 1e-3f)
+            throw std::runtime_error("SuperMimic: motion fps must be 50");
+        const auto names = npyStrings(npzLoad(path, "joint_names"));
+        for (int j = 0; j < kJoints; ++j)
+            if (names[j] != kSdkNames[sdk_of_[j]])
+                throw std::runtime_error("SuperMimic: npz joint order differs from ONNX metadata at " + names[j]);
+        spdlog::info("SuperMimic: motion {} ({} frames, {:.1f}s)", path, m->frames, m->frames / fps);
+        cached = m;
+    }
+    ref_ = cached;
+    frames_ = ref_->frames;
 }
 
 void State_SuperMimic::enter()
@@ -355,7 +379,7 @@ void State_SuperMimic::enter()
             q_enter_sdk_[sdk] = lowstate->msg_.motor_state()[sdk].q();
     }
     // align the reference heading with the robot (training resets the robot onto the reference)
-    const Eigen::Matrix3f reference = refRotation(&ref_quat_[static_cast<size_t>(start_frame_) * 4]);
+    const Eigen::Matrix3f reference = refRotation(&ref_->quat[static_cast<size_t>(start_frame_) * 4]);
     yaw_offset_ = Eigen::AngleAxisf(yawOf(current) - yawOf(reference), Eigen::Vector3f::UnitZ()).toRotationMatrix();
 
     {
@@ -488,9 +512,9 @@ void State_SuperMimic::step()
     {
         const int last = holding_ ? frame_ : frames_ - 1;
         const int fi = std::min(frame_ + i * kGoalStride, last);
-        std::copy_n(&ref_q_[static_cast<size_t>(fi) * kJoints], kJoints, goal_cmd + i * 2 * kJoints);
-        std::copy_n(&ref_dq_[static_cast<size_t>(fi) * kJoints], kJoints, goal_cmd + i * 2 * kJoints + kJoints);
-        const Eigen::Matrix3f rel = rot.transpose() * yaw_offset_ * refRotation(&ref_quat_[static_cast<size_t>(fi) * 4]);
+        std::copy_n(&ref_->q[static_cast<size_t>(fi) * kJoints], kJoints, goal_cmd + i * 2 * kJoints);
+        std::copy_n(&ref_->dq[static_cast<size_t>(fi) * kJoints], kJoints, goal_cmd + i * 2 * kJoints + kJoints);
+        const Eigen::Matrix3f rel = rot.transpose() * yaw_offset_ * refRotation(&ref_->quat[static_cast<size_t>(fi) * 4]);
         float* o = goal_ori + i * 6;
         o[0] = rel(0, 0); o[1] = rel(0, 1); o[2] = rel(1, 0); o[3] = rel(1, 1); o[4] = rel(2, 0); o[5] = rel(2, 1);
     }
@@ -511,7 +535,7 @@ void State_SuperMimic::step()
         }
 
     // ---- safety: orientation vs (heading-aligned) reference, and absolute tilt ----
-    const Eigen::Matrix3f rel_now = rot.transpose() * yaw_offset_ * refRotation(&ref_quat_[static_cast<size_t>(frame_) * 4]);
+    const Eigen::Matrix3f rel_now = rot.transpose() * yaw_offset_ * refRotation(&ref_->quat[static_cast<size_t>(frame_) * 4]);
     const float ori_err_deg = std::acos(std::clamp((rel_now.trace() - 1.0f) * 0.5f, -1.0f, 1.0f)) * 57.29578f;
     ++tick_;
     if (ref_safety_ && tick_ > ref_grace_ticks_)
@@ -544,7 +568,7 @@ void State_SuperMimic::step()
     }
 
     // ---- joint targets: reference for every joint, policy joints overwritten by the action ----
-    const float* ref_q = &ref_q_[static_cast<size_t>(frame_) * kJoints];
+    const float* ref_q = &ref_->q[static_cast<size_t>(frame_) * kJoints];
     std::array<float, kJoints> q_des{};
     for (int j = 0; j < kJoints; ++j)
         q_des[sdk_of_[j]] = ref_q[j];

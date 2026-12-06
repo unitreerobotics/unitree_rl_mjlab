@@ -3,7 +3,9 @@
 # right arm 22-25 + wrist 26-28, head pitch 29, head yaw 30.
 #
 # Keys (remote): L2 + Up  -> FixStand (stable position-controlled stand)
-#                R2 + A   -> SuperMimic (plays the motion, then returns to FixStand)
+#   in FixStand: R2 + A                              -> walking clip (SuperMimic)
+#                R1 + Up / Right / Down / Left / A / X / Y, L1 + A / X -> the nine lafan_multi motions
+#                (each motion returns to FixStand when it finishes)
 #                L2 + B   -> Passive (damping) at any time
 
 # Merge rt/virtual_remote_keys into the remote buttons (scripted sim2sim tests only).
@@ -18,6 +20,33 @@ FSM:
       id: 2
     SuperMimic:
       id: 3
+      type: SuperMimic
+    SM_WalkTurn:
+      id: 4
+      type: SuperMimic
+    SM_PunchWalk:
+      id: 5
+      type: SuperMimic
+    SM_PushForward:
+      id: 6
+      type: SuperMimic
+    SM_AimCrouch:
+      id: 7
+      type: SuperMimic
+    SM_AimLungeTurn:
+      id: 8
+      type: SuperMimic
+    SM_DanceHandHead:
+      id: 9
+      type: SuperMimic
+    SM_DanceWaveSquat:
+      id: 10
+      type: SuperMimic
+    SM_LegExtension:
+      id: 11
+      type: SuperMimic
+    SM_DanceBigTwist:
+      id: 12
       type: SuperMimic
 
   Passive:
@@ -49,6 +78,15 @@ FSM:
     transitions:
       Passive: LT + B.on_pressed
       SuperMimic: RT + A.on_pressed
+      SM_WalkTurn: RB + up.on_pressed
+      SM_PunchWalk: RB + right.on_pressed
+      SM_PushForward: RB + down.on_pressed
+      SM_AimCrouch: RB + left.on_pressed
+      SM_AimLungeTurn: RB + A.on_pressed
+      SM_DanceHandHead: RB + X.on_pressed
+      SM_DanceWaveSquat: RB + Y.on_pressed
+      SM_LegExtension: LB + A.on_pressed
+      SM_DanceBigTwist: LB + X.on_pressed
     kp: [
       440.000, 569.770, 569.770, 569.770, 800.000, 800.000,
       440.000, 569.770, 569.770, 569.770, 800.000, 800.000,
@@ -78,18 +116,8 @@ FSM:
       ]
     ]
 
-  # SuperMimic-GenCoord-H2X policy (run 2026-12-04_12-29-45_h2x_v4b_resume, model_00023000).
-  # Joint order, kp/kd, default pose and action scales come from the ONNX metadata; the reference
-  # motion from the training npz (LAFAN1 walk1_subject2 retargeted to H2X).
-  SuperMimic:
-    transitions:
-      Passive: LT + B.on_pressed
-    policy: config/policy/supermimic/walk1_subject2/exported/policy_motion.onnx
-    motion_file: config/policy/supermimic/walk1_subject2/params/walk1_subject2.npz
-    # 27 s segment (7.8 s - 34.8 s of the reference): starts and ends quasi-static in double
-    # support near the FixStand pose, so FixStand can hand over and take the robot back.
-    start_frame: 389
-    play_frames: 1350
+  # Settings shared by every SuperMimic state; a state's own block overrides them.
+  SuperMimic_common:
     entry_blend_s: 0.5
     end_state: FixStand
     ref_deviation: {enable: true, grav_z: -0.5, frames: 5, grace_ticks: 25}
@@ -113,3 +141,124 @@ FSM:
       right_shoulder_roll_joint: [180.0, 10.0]
       right_shoulder_yaw_joint: [180.0, 10.0]
       right_elbow_joint: [150.0, 8.0]
+
+  # Settings shared by every SuperMimic state; a state's own block overrides them.
+  SuperMimic_common:
+    entry_blend_s: 0.5
+    end_state: FixStand
+    ref_deviation: {enable: true, grav_z: -0.5, frames: 5, grace_ticks: 25}
+    tilt_grav_z: -0.5
+    record_dir: log/supermimic
+    # Arms follow the reference directly (not the policy action), with stiffer gains.
+    direct_reference_joints: [
+      left_shoulder_pitch_joint, left_shoulder_roll_joint, left_shoulder_yaw_joint, left_elbow_joint,
+      right_shoulder_pitch_joint, right_shoulder_roll_joint, right_shoulder_yaw_joint, right_elbow_joint,
+    ]
+    # Gain overrides {joint: [kp, kd]} on top of the training gains. head_pitch is stiffer so the
+    # head does not droop; head_yaw keeps the training gains (with kd ~10 its small inertia
+    # rings under the simulator's 1 kHz PD).
+    gain_override:
+      head_pitch_joint: [100.5, 10.9]
+      left_shoulder_pitch_joint: [200.0, 12.0]
+      left_shoulder_roll_joint: [180.0, 10.0]
+      left_shoulder_yaw_joint: [180.0, 10.0]
+      left_elbow_joint: [150.0, 8.0]
+      right_shoulder_pitch_joint: [200.0, 12.0]
+      right_shoulder_roll_joint: [180.0, 10.0]
+      right_shoulder_yaw_joint: [180.0, 10.0]
+      right_elbow_joint: [150.0, 8.0]
+
+  # SuperMimic-GenCoord-H2X policy (run 2026-12-04_12-29-45_h2x_v4b_resume, model_00023000), trained on
+  # LAFAN1 walk1_subject2. 27 s clip (7.8 s - 34.8 s) that starts and ends quasi-static in double
+  # support near the FixStand pose, so FixStand can hand over and take the robot back.  Key: R2 + A
+  SuperMimic:
+    transitions:
+      Passive: LT + B.on_pressed
+    policy: config/policy/supermimic/walk1_subject2/exported/policy_motion.onnx
+    motion_file: config/policy/supermimic/walk1_subject2/params/walk1_subject2.npz
+    start_frame: 389
+    play_frames: 1350
+
+  # Multi-motion SuperMimic policy (run 2026-12-05_19-14-13_lafan_local_ws, model_00033000), trained on
+  # 77 LAFAN1 clips retargeted to H2X. One policy, five reference clips; each state plays one segment.
+
+  # Walk and turn (walk4_subject1 122.6 s).  Key: RB + up
+  SM_WalkTurn:
+    transitions:
+      Passive: LT + B.on_pressed
+    policy: config/policy/supermimic/lafan_multi/exported/policy_motion.onnx
+    motion_file: config/policy/supermimic/lafan_multi/params/walk4_subject1.npz
+    start_frame: 6128
+    play_frames: 1000
+
+  # Walk with raised fists (push1_subject2 0.0 s).  Key: RB + right
+  SM_PunchWalk:
+    transitions:
+      Passive: LT + B.on_pressed
+    policy: config/policy/supermimic/lafan_multi/exported/policy_motion.onnx
+    motion_file: config/policy/supermimic/lafan_multi/params/push1_subject2.npz
+    start_frame: 0
+    play_frames: 1000
+
+  # Push with both arms (push1_subject2 21.2 s).  Key: RB + down
+  SM_PushForward:
+    transitions:
+      Passive: LT + B.on_pressed
+    policy: config/policy/supermimic/lafan_multi/exported/policy_motion.onnx
+    motion_file: config/policy/supermimic/lafan_multi/params/push1_subject2.npz
+    start_frame: 1062
+    play_frames: 1000
+
+  # Half-crouch aiming (aiming1_subject1 0.9 s).  Key: RB + left
+  SM_AimCrouch:
+    transitions:
+      Passive: LT + B.on_pressed
+    policy: config/policy/supermimic/lafan_multi/exported/policy_motion.onnx
+    motion_file: config/policy/supermimic/lafan_multi/params/aiming1_subject1.npz
+    start_frame: 44
+    play_frames: 1000
+
+  # Step, turn and aim (aiming1_subject1 211.2 s).  Key: RB + A
+  SM_AimLungeTurn:
+    transitions:
+      Passive: LT + B.on_pressed
+    policy: config/policy/supermimic/lafan_multi/exported/policy_motion.onnx
+    motion_file: config/policy/supermimic/lafan_multi/params/aiming1_subject1.npz
+    start_frame: 10559
+    play_frames: 1000
+
+  # Dance, hand on head (dance1_subject3 4.6 s).  Key: RB + X
+  SM_DanceHandHead:
+    transitions:
+      Passive: LT + B.on_pressed
+    policy: config/policy/supermimic/lafan_multi/exported/policy_motion.onnx
+    motion_file: config/policy/supermimic/lafan_multi/params/dance1_subject3.npz
+    start_frame: 231
+    play_frames: 1000
+
+  # Dance, wave and squat (dance1_subject3 80.4 s).  Key: RB + Y
+  SM_DanceWaveSquat:
+    transitions:
+      Passive: LT + B.on_pressed
+    policy: config/policy/supermimic/lafan_multi/exported/policy_motion.onnx
+    motion_file: config/policy/supermimic/lafan_multi/params/dance1_subject3.npz
+    start_frame: 4018
+    play_frames: 1000
+
+  # Big leg-extension lunges (multipleActions1_subject4 70.0 s).  Key: LB + A
+  SM_LegExtension:
+    transitions:
+      Passive: LT + B.on_pressed
+    policy: config/policy/supermimic/lafan_multi/exported/policy_motion.onnx
+    motion_file: config/policy/supermimic/lafan_multi/params/multipleActions1_subject4.npz
+    start_frame: 3501
+    play_frames: 1000
+
+  # Dance with large twists (dance1_subject3 104.2 s).  Key: LB + X
+  SM_DanceBigTwist:
+    transitions:
+      Passive: LT + B.on_pressed
+    policy: config/policy/supermimic/lafan_multi/exported/policy_motion.onnx
+    motion_file: config/policy/supermimic/lafan_multi/params/dance1_subject3.npz
+    start_frame: 5209
+    play_frames: 1000

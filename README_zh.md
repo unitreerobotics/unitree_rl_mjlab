@@ -233,6 +233,20 @@ cd deploy/robots/g1/build
 | <img src="doc/gif/go2-velocity-real.gif" width="300"/> | <img src="doc/gif/g1-velocity-real.gif" width="300"/> | <img src="doc/gif/h1_2-velocity-real.gif" width="300"/> | <img src="doc/gif/g1-mimic-real.gif" width="300"/> |
 
 
+### 5. H2X SuperMimic 部署
+
+在 **H2X（25p9）** 上直接部署 SuperMimic 全身动作跟踪，训练好的策略、参考动作和 H2X 25p9 机器人模型都已包含在仓库中。
+机器人在位置控制的固定站立（FixStand）下用遥控器触发 10 个动作之一，动作播完后自动交回 FixStand。
+
+```bash
+cd deploy/robots/h2x && mkdir -p build && cd build && cmake .. && make -j
+./h2x_ctrl --network=lo        # 仿真（simulate/ 使用 deploy/robots/h2x/sim/scene_h2x_sim.xml）
+./h2x_ctrl --network=enp5s0    # 真机，需先进入调试模式（L2 + R2）
+```
+
+按键：`L2 + 上` 固定站立 · `R2 + A` / `R1 + 上/右/下/左/A/X/Y` / `L1 + A/X` 动作 · `L2 + B` 阻尼。
+完整说明（仿真、真机步骤、安全机制、策略接口、增加动作）见 [deploy/robots/h2x/README_zh.md](deploy/robots/h2x/README_zh.md)。
+
 ## 🎉  致谢
 
 本仓库开发离不开以下开源项目的支持与贡献，特此感谢：

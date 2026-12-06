@@ -237,6 +237,22 @@ cd deploy/robots/g1/build
 | <img src="doc/gif/go2-velocity-real.gif" width="300"/> | <img src="doc/gif/g1-velocity-real.gif" width="300"/> | <img src="doc/gif/h1_2-velocity-real.gif" width="300"/> | <img src="doc/gif/g1-mimic-real.gif" width="300"/> |
 
 
+### 5. H2X SuperMimic Deployment
+
+Ready-to-deploy SuperMimic whole-body tracking on the **H2X (25p9)**, with the trained policies, reference
+motions and the H2X 25p9 robot model included. From a position-controlled stand (FixStand) the remote
+starts one of ten motions; when a motion finishes the robot is handed back to FixStand.
+
+```bash
+cd deploy/robots/h2x && mkdir -p build && cd build && cmake .. && make -j
+./h2x_ctrl --network=lo        # simulation (simulate/ with deploy/robots/h2x/sim/scene_h2x_sim.xml)
+./h2x_ctrl --network=enp5s0    # real robot, in debug mode (L2 + R2)
+```
+
+Keys: `L2 + Up` FixStand · `R2 + A` / `R1 + Up/Right/Down/Left/A/X/Y` / `L1 + A/X` motions · `L2 + B` Passive.
+Full guide (simulation, real-robot steps, safety, policy interface, adding motions):
+[deploy/robots/h2x/README.md](deploy/robots/h2x/README.md).
+
 ## 🎉  Acknowledgements
 
 This project would not be possible without the contributions of the following repositories:

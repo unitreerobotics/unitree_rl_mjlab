@@ -53,8 +53,9 @@ private:
                      const std::array<float, kJoints>& tau_sdk, const float* ref, float ori_err_deg, float grav_z);
 
     // ---- policy (ONNX) ----
-    Ort::Env env_{ORT_LOGGING_LEVEL_WARNING, "supermimic"};
-    std::unique_ptr<Ort::Session> session_;
+    // Sessions and reference motions are cached per file and shared by all SuperMimic states
+    // (several motions usually come from one policy and one reference clip).
+    std::shared_ptr<Ort::Session> session_;
     std::vector<std::string> input_names_, output_names_;
     int actions_output_ = -1;
 
@@ -68,8 +69,13 @@ private:
     float clip_actions_ = 20.0f;
 
     // ---- reference motion (metadata joint order) ----
+    struct RefMotion
+    {
+        int frames = 0;
+        std::vector<float> q, dq, quat;  // frames x 31 / 31 / 4 (wxyz), metadata joint order
+    };
+    std::shared_ptr<const RefMotion> ref_;
     int frames_ = 0;
-    std::vector<float> ref_q_, ref_dq_, ref_quat_;  // frames x 31 / 31 / 4 (wxyz)
 
     // ---- configuration ----
     int start_frame_ = 0, play_frames_ = 0;
