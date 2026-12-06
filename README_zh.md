@@ -6,6 +6,9 @@
 Unitree RL Mjlab 是一个基于 [mjlab](https://github.com/mujocolab/mjlab.git) 构建的强化学习项目，
 使用 MuJoCo 作为物理仿真后端，当前支持 Unitree GO2, A2, AS2, G1, R1, H1_2, H2 和 H2X 机器人。
 
+**本分支**为 H2X 加入了 SuperMimic 全身动作跟踪：训练代码在 [`supermimic_H2X/`](supermimic_H2X/README.md)，
+部署在 [`deploy/robots/h2x/`](deploy/robots/h2x/README_zh.md)，数据和训练好的模型都已包含，见 [H2X SuperMimic：训练与部署](#5-h2x-supermimic训练与部署)。
+
 Mjlab 结合了 [Isaac Lab](https://github.com/isaac-sim/IsaacLab) 的成熟高层 API 与 
 [MuJoCo](https://github.com/google-deepmind/mujoco_warp) 的高精度物理引擎，
 为强化学习机器人研究与 Sim-to-Real（仿真到实机） 部署提供了一个轻量化、模块化的框架。
@@ -233,10 +236,38 @@ cd deploy/robots/g1/build
 | <img src="doc/gif/go2-velocity-real.gif" width="300"/> | <img src="doc/gif/g1-velocity-real.gif" width="300"/> | <img src="doc/gif/h1_2-velocity-real.gif" width="300"/> | <img src="doc/gif/g1-mimic-real.gif" width="300"/> |
 
 
-### 5. H2X SuperMimic 部署
+### 5. H2X SuperMimic：训练与部署
 
-在 **H2X（25p9）** 上直接部署 SuperMimic 全身动作跟踪，训练好的策略、参考动作和 H2X 25p9 机器人模型都已包含在仓库中。
-机器人在位置控制的固定站立（FixStand）下用遥控器触发 10 个动作之一，动作播完后自动交回 FixStand。
+本分支为 **H2X（25p9）** 加入了基于 [SuperMimic](https://github.com/HybridRobotics/supermimic) 的全身动作跟踪：
+训练代码、动作数据、训练好的模型，以及可直接运行的部署程序。有机器人即可：（A）直接部署仓库自带的策略；
+（B）训练自己的策略，再按同样的方式部署。
+
+#### 5.1 项目结构
+
+```
+unitree_rl_mjlab/
+├── supermimic_H2X/                 # 训练（独立目录，有自己的 README 和 Python 环境）
+│   ├── README.md                   #   训练说明：环境配置、训练、评估、回放、使用自己的动作
+│   ├── env.sh                      #   每次运行前 source，设置 PYTHONPATH 和 $PY
+│   ├── data/                       #   77 条重定向到 H2X 的 LAFAN1 动作（.npz，50 fps）
+│   ├── model/                      #   训练好的多动作模型（actor.pt、world_model.pt、run_config.json）
+│   ├── mjlab_research/             #   SuperMimic 使用的 mjlab（H2X 模型、跟踪环境）
+│   ├── supermimic/                 #   SuperMimic 训练框架（train / evaluate / play / record）
+│   └── video/                      #   仿真与实物视频
+├── deploy/robots/h2x/              # 部署（C++，宇树 DDS）
+│   ├── README_zh.md                #   部署说明：按键、sim2sim、真机、安全机制、策略接口
+│   ├── config/config.yaml          #   状态机：Passive / FixStand / 10 个 SuperMimic 动作、遥控器按键
+│   ├── config/policy/supermimic/   #   部署用策略（policy_motion.onnx）与参考动作（.npz）
+│   ├── src/State_SuperMimic.cpp    #   SuperMimic 状态：观测、ONNX 推理、安全检查
+│   ├── sim/                        #   仿真用 H2X 25p9 机器人模型与场景
+│   └── tools/export_onnx.py        #   checkpoint → policy_motion.onnx（训练到部署的衔接）
+└── simulate/                       # unitree_mujoco 仿真器，通过 DDS 做 sim2sim
+```
+
+仓库其余部分（`src/`、`scripts/`）是 unitree_rl_mjlab 原有的其他机器人训练代码，SuperMimic 不使用。
+`supermimic_H2X/` 使用自己的 Python 环境（uv，Python 3.13），配置方法见 [supermimic_H2X/README.md](supermimic_H2X/README.md)。
+
+#### 5.2 （A）直接部署自带策略
 
 ```bash
 cd deploy/robots/h2x && mkdir -p build && cd build && cmake .. && make -j
@@ -244,8 +275,30 @@ cd deploy/robots/h2x && mkdir -p build && cd build && cmake .. && make -j
 ./h2x_ctrl --network=enp5s0    # 真机，需先进入调试模式（L2 + R2）
 ```
 
-按键：`L2 + 上` 固定站立 · `R2 + A` / `R1 + 上/右/下/左/A/X/Y` / `L1 + A/X` 动作 · `L2 + B` 阻尼。
+`Passive --L2+上--> FixStand --动作键--> SuperMimic 动作 --播完--> FixStand`；任意状态按 `L2 + B` 进入 Passive。
+动作键：`R2 + A`、`R1 + 上/右/下/左/A/X/Y`、`L1 + A/X`。
 完整说明（仿真、真机步骤、安全机制、策略接口、增加动作）见 [deploy/robots/h2x/README_zh.md](deploy/robots/h2x/README_zh.md)。
+
+自带策略：`lafan_multi` 就是 `supermimic_H2X/model` 导出的 ONNX（9 个动作）；`walk1_subject2` 是 `R2 + A`
+行走用的单片段策略。
+
+#### 5.3 （B）训练自己的策略并部署
+
+1. **配置环境并训练**：在 `supermimic_H2X/` 中进行，见 [supermimic_H2X/README.md](supermimic_H2X/README.md)
+   （用 `data/` 从零训练、在 `model/` 上微调，或加入自己的动作）。checkpoint 保存在
+   `supermimic_H2X/supermimic/logs/SuperMimic-GenCoord-H2X/<run>/checkpoints/model_<迭代数>/`。
+2. **导出**为部署格式（在 `supermimic_H2X/supermimic` 下 `source ../env.sh` 后运行）：
+   ```bash
+   $PY ../../deploy/robots/h2x/tools/export_onnx.py \
+       --checkpoint logs/SuperMimic-GenCoord-H2X/<run>/checkpoints/model_<迭代数> \
+       --clip ../data/<任一片段>.npz \
+       --output ../../deploy/robots/h2x/config/policy/supermimic/my_policy/exported/policy_motion.onnx
+   ```
+   （数据量小的训练，每个 checkpoint 里已经自动导出了 `policy_motion.onnx`。）
+3. **复制要播放的参考动作**到 `deploy/robots/h2x/config/policy/supermimic/my_policy/params/`。
+4. **在 `deploy/robots/h2x/config/config.yaml` 中为每个动作加一个状态**（策略、片段、起始帧、时长、按键），
+   见[部署说明第 9 节](deploy/robots/h2x/README_zh.md#9-增加或修改动作)。
+5. **先在 sim2sim 中验证**，再上真机（部署说明第 5–6 节）。
 
 ## 🎉  致谢
 

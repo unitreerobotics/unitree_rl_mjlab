@@ -30,3 +30,7 @@ deploy/robots/r1/build
 deploy/robots/a2/build
 src/assets/motions/g1/dance1_subject2.npz
 simulate/build
+# supermimic_H2X (training) local files and outputs
+supermimic_H2X/env.local.sh
+supermimic_H2X/supermimic/logs/
+supermimic_H2X/supermimic/.venv/

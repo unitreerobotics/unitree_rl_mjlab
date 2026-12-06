@@ -1,0 +1,91 @@
+{
+ "groups": {
+  "group0": {
+   "joint_names_expr": [
+    ".*waist_roll_joint",
+    ".*waist_pitch_joint"
+   ],
+   "X1": 14.5,
+   "Y1": 222.0,
+   "effort_limit_sim": 262.0,
+   "armature": 0.05020385,
+   "stiffness": 198.19685555332225,
+   "damping": 12.617603706993279
+  },
+  "group1": {
+   "joint_names_expr": [
+    ".*waist_yaw_joint",
+    ".*_shoulder_pitch_.*"
+   ],
+   "X1": 14.5,
+   "Y1": 111.0,
+   "effort_limit_sim": 131.0,
+   "armature": 0.025101925,
+   "stiffness": 99.09842777666113,
+   "damping": 6.3088018534966395
+  },
+  "group2": {
+   "joint_names_expr": [
+    ".*_shoulder_roll_.*",
+    ".*_shoulder_yaw_.*",
+    ".*_elbow_.*",
+    ".*_wrist_roll_.*"
+   ],
+   "X1": 20.2667,
+   "Y1": 53.7,
+   "effort_limit_sim": 66.7,
+   "armature": 0.019018540867136,
+   "stiffness": 75.08218985354131,
+   "damping": 4.779880661478718
+  },
+  "group3": {
+   "joint_names_expr": [
+    ".*_wrist_pitch_.*",
+    ".*_wrist_yaw_.*",
+    "head.*"
+   ],
+   "X1": 30.86,
+   "Y1": 24.8,
+   "effort_limit_sim": 31.9,
+   "armature": 0.003609725,
+   "stiffness": 14.25062309787429,
+   "damping": 0.907222843292423
+  },
+  "group4": {
+   "joint_names_expr": [
+    ".*_hip_pitch_joint"
+   ],
+   "X1": 18.1,
+   "Y1": 220.0,
+   "effort_limit_sim": 270.0,
+   "armature": 0.03984369156,
+   "stiffness": 220.0,
+   "damping": 15.0
+  },
+  "group5": {
+   "joint_names_expr": [
+    ".*_hip_yaw_joint",
+    ".*_hip_roll_joint",
+    ".*_knee_joint"
+   ],
+   "X1": 8.044401544401545,
+   "Y1": 248.17955555555554,
+   "effort_limit_sim": 314.02311111111106,
+   "armature": 0.07216213928943702,
+   "stiffness": 284.88470699293515,
+   "damping": 18.136323732203124
+  },
+  "group6": {
+   "joint_names_expr": [
+    ".*_ankle_pitch_joint",
+    ".*_ankle_roll_joint"
+   ],
+   "X1": 20.2667,
+   "Y1": 107.4,
+   "effort_limit_sim": 133.4,
+   "armature": 0.038037081734272,
+   "stiffness": 78.5,
+   "damping": 5.0
+  }
+ }
+}

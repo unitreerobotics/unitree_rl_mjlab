@@ -6,6 +6,10 @@ Unitree RL Mjlab is a reinforcement learning project built upon the
 [mjlab](https://github.com/mujocolab/mjlab.git), using MuJoCo as its 
 physics simulation backend, currently supporting Unitree GO2, A2, AS2, G1, R1, H1_2, H2 and H2X.
 
+**This branch** adds SuperMimic whole-body motion tracking for the H2X: training code in
+[`supermimic_H2X/`](supermimic_H2X/README.md) and deployment in [`deploy/robots/h2x/`](deploy/robots/h2x/README.md),
+with data and trained models included — see [H2X SuperMimic: Training and Deployment](#5-h2x-supermimic-training-and-deployment).
+
 Mjlab combines [Isaac Lab](https://github.com/isaac-sim/IsaacLab)'s proven API
 with best-in-class [MuJoCo](https://github.com/google-deepmind/mujoco_warp)
 physics to provide lightweight, modular abstractions for RL robotics research
@@ -237,11 +241,40 @@ cd deploy/robots/g1/build
 | <img src="doc/gif/go2-velocity-real.gif" width="300"/> | <img src="doc/gif/g1-velocity-real.gif" width="300"/> | <img src="doc/gif/h1_2-velocity-real.gif" width="300"/> | <img src="doc/gif/g1-mimic-real.gif" width="300"/> |
 
 
-### 5. H2X SuperMimic Deployment
+### 5. H2X SuperMimic: Training and Deployment
 
-Ready-to-deploy SuperMimic whole-body tracking on the **H2X (25p9)**, with the trained policies, reference
-motions and the H2X 25p9 robot model included. From a position-controlled stand (FixStand) the remote
-starts one of ten motions; when a motion finishes the robot is handed back to FixStand.
+This branch adds whole-body motion tracking with [SuperMimic](https://github.com/HybridRobotics/supermimic)
+for the **H2X (25p9)**: the training code, the motion data, trained models, and a ready-to-run deployment.
+With a robot you can (A) deploy the included policies directly, or (B) train your own policy and deploy it the
+same way.
+
+#### 5.1 Project layout
+
+```
+unitree_rl_mjlab/
+├── supermimic_H2X/                 # TRAINING (self-contained, own README and Python env)
+│   ├── README.md                   #   training guide (Chinese): setup, train, evaluate, replay, own motions
+│   ├── env.sh                      #   source before every command; sets PYTHONPATH and $PY
+│   ├── data/                       #   77 LAFAN1 motions retargeted to H2X (.npz, 50 fps)
+│   ├── model/                      #   trained multi-motion model (actor.pt, world_model.pt, run_config.json)
+│   ├── mjlab_research/             #   mjlab fork used by SuperMimic (H2X model, tracking env)
+│   ├── supermimic/                 #   SuperMimic training framework (train / evaluate / play / record)
+│   └── video/                      #   sim vs real videos
+├── deploy/robots/h2x/              # DEPLOYMENT (C++, Unitree DDS)
+│   ├── README.md                   #   deployment guide: keys, sim2sim, real robot, safety, policy interface
+│   ├── config/config.yaml          #   FSM: Passive / FixStand / 10 SuperMimic motions, remote keys
+│   ├── config/policy/supermimic/   #   deployed policies (policy_motion.onnx) + reference clips (.npz)
+│   ├── src/State_SuperMimic.cpp    #   SuperMimic state: observation, ONNX inference, safety checks
+│   ├── sim/                        #   H2X 25p9 robot model and scene for the simulator
+│   └── tools/export_onnx.py        #   checkpoint -> policy_motion.onnx (bridge from training to deployment)
+└── simulate/                       # unitree_mujoco simulator for sim2sim over DDS
+```
+
+The rest of this repository (`src/`, `scripts/`) is the original unitree_rl_mjlab training for the other
+robots; SuperMimic does not use it. `supermimic_H2X/` uses its own Python environment (uv, Python 3.13), set up
+as described in [supermimic_H2X/README.md](supermimic_H2X/README.md).
+
+#### 5.2 (A) Deploy the included policies
 
 ```bash
 cd deploy/robots/h2x && mkdir -p build && cd build && cmake .. && make -j
@@ -249,9 +282,32 @@ cd deploy/robots/h2x && mkdir -p build && cd build && cmake .. && make -j
 ./h2x_ctrl --network=enp5s0    # real robot, in debug mode (L2 + R2)
 ```
 
-Keys: `L2 + Up` FixStand · `R2 + A` / `R1 + Up/Right/Down/Left/A/X/Y` / `L1 + A/X` motions · `L2 + B` Passive.
+`Passive --L2+Up--> FixStand --motion key--> SuperMimic motion --finished--> FixStand`; `L2 + B` → Passive
+from any state. Motion keys: `R2 + A`, `R1 + Up/Right/Down/Left/A/X/Y`, `L1 + A/X`.
 Full guide (simulation, real-robot steps, safety, policy interface, adding motions):
 [deploy/robots/h2x/README.md](deploy/robots/h2x/README.md).
+
+Included policies: `lafan_multi` is `supermimic_H2X/model` exported to ONNX (nine motions);
+`walk1_subject2` is a single-clip policy for the `R2 + A` walk.
+
+#### 5.3 (B) Train your own policy and deploy it
+
+1. **Set up and train** in `supermimic_H2X/` — see [supermimic_H2X/README.md](supermimic_H2X/README.md)
+   (train from scratch on `data/`, fine-tune `model/`, or add your own motions). Checkpoints are written to
+   `supermimic_H2X/supermimic/logs/SuperMimic-GenCoord-H2X/<run>/checkpoints/model_<iter>/`.
+2. **Export** the checkpoint to the deploy format (run inside `supermimic_H2X/supermimic` after
+   `source ../env.sh`):
+   ```bash
+   $PY ../../deploy/robots/h2x/tools/export_onnx.py \
+       --checkpoint logs/SuperMimic-GenCoord-H2X/<run>/checkpoints/model_<iter> \
+       --clip ../data/<any_clip>.npz \
+       --output ../../deploy/robots/h2x/config/policy/supermimic/my_policy/exported/policy_motion.onnx
+   ```
+   (Runs on small datasets already contain `policy_motion.onnx` in each checkpoint.)
+3. **Copy the reference clips** you want to play to `deploy/robots/h2x/config/policy/supermimic/my_policy/params/`.
+4. **Add a state** per motion in `deploy/robots/h2x/config/config.yaml` (policy, clip, start frame, length,
+   key) — [section 9 of the deployment guide](deploy/robots/h2x/README.md#9-adding-or-changing-a-motion).
+5. **Verify in sim2sim**, then run on the real robot (sections 5–6 of the deployment guide).
 
 ## 🎉  Acknowledgements
 

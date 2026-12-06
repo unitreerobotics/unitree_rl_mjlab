@@ -1,0 +1,10 @@
+# Machine-local settings
+env.local.sh
+
+# Generated
+__pycache__/
+*.py[cod]
+.pytest_cache/
+.ruff_cache/
+.venv/
+supermimic/logs/

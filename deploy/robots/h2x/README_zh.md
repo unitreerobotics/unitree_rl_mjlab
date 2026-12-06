@@ -4,7 +4,8 @@
 
 本目录用于在 **宇树 H2X（25p9）** 上部署 SuperMimic 全身动作跟踪策略。控制程序运行在通过网线连接机器人的
 PC 上（或连接仓库自带的 MuJoCo 仿真器），经宇树 DDS 通信，状态机框架与本仓库其他机器人相同。部署所需的
-内容全部包含在内：训练好的策略（ONNX）、参考动作，以及仿真用的 H2X 25p9 机器人模型。
+内容全部包含在内：训练好的策略（ONNX）、参考动作，以及仿真用的 H2X 25p9 机器人模型。训练这些策略的代码在仓库根目录的
+[`supermimic_H2X/`](../../../supermimic_H2X/README.md)。
 
 ```
 Passive ──L2+上──> FixStand ──(动作按键)──> SuperMimic 动作 ──(播放结束)──> FixStand
@@ -47,9 +48,10 @@ Passive ──L2+上──> FixStand ──(动作按键)──> SuperMimic 动�
 | `src/State_SuperMimic.cpp`、`include/State_SuperMimic.h` | SuperMimic 状态（每个动作一个实例） |
 | `config/config.yaml` | 状态机、按键、FixStand 姿态与增益、动作列表 |
 | `config/policy/supermimic/walk1_subject2/` | 策略 `exported/policy_motion.onnx` + 参考 `params/walk1_subject2.npz` |
-| `config/policy/supermimic/lafan_multi/` | 多动作策略 + 5 段参考动作（`params/*.npz`） |
+| `config/policy/supermimic/lafan_multi/` | 多动作策略（由 `supermimic_H2X/model` 导出）+ 5 段参考动作（`params/*.npz`） |
 | `sim/h2x.xml`、`sim/meshes/`、`sim/actuators.json` | H2X 25p9 机器人模型与电机参数 |
 | `sim/scene_h2x_sim.xml` | 仿真场景（由 `tools/make_sim_scene.py` 生成） |
+| `tools/export_onnx.py` | 把 SuperMimic 训练的 checkpoint 导出为 `policy_motion.onnx` |
 
 ## 3. 环境依赖
 
@@ -156,6 +158,15 @@ FSM:
 所有动作共用的参数写在 `SuperMimic_common` 中。npz 需要包含 `joint_pos`、`joint_vel`、`root_quat_w`（wxyz）、
 `joint_names`（31 个，顺序与 ONNX 元数据一致）和 `fps` = 50。起始帧应接近 FixStand 姿态、准静止、双脚着地；
 希望播完能安全交还 FixStand 的话，结束帧也按同样标准选。共用同一个策略或 npz 的多个状态只加载一次。
+
+**使用自己训练的策略**：用 [`supermimic_H2X/`](../../../supermimic_H2X/README.md) 训练后导出 checkpoint（在
+`supermimic_H2X/supermimic` 下 `source ../env.sh` 后运行；`--clip` 任选一条训练片段即可，它只写进控制器不使用的输出）：
+```bash
+$PY ../../deploy/robots/h2x/tools/export_onnx.py --checkpoint <checkpoint目录> --clip ../data/<片段>.npz \
+    --output ../../deploy/robots/h2x/config/policy/supermimic/<名称>/exported/policy_motion.onnx
+```
+把要播放的片段从 `supermimic_H2X/data/`（或自己的动作，先用 `clip_motion_to_limits.py` 裁到限位内）复制到
+`config/policy/supermimic/<名称>/params/`，按上面的方式加状态，先在 sim2sim 中验证。
 
 `tools/make_sim_scene.py` 根据 `sim/h2x.xml` 和 `sim/actuators.json` 重新生成 `sim/scene_h2x_sim.xml`（armature、
 关节摩擦/阻尼、接触参数与训练一致；31 个电机按 SDK 顺序；1 ms 步长，因为仿真器在独立的 1 kHz 线程里计算 PD）。
