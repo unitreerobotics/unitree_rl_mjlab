@@ -12,7 +12,6 @@ list(APPEND CMAKE_PREFIX_PATH "/opt/unitree_robotics/lib/cmake")
 find_package(unitree_sdk2 REQUIRED)
 find_package(Boost REQUIRED COMPONENTS program_options)
 find_package(yaml-cpp REQUIRED)
-find_package(ZLIB REQUIRED)
 
 if(CMAKE_SYSTEM_PROCESSOR STREQUAL "x86_64")
     set(ONNXRUNTIME_DIR "${PROJECT_SOURCE_DIR}/../../thirdparty/onnxruntime-linux-x64-1.22.0")
@@ -37,8 +36,6 @@ link_libraries(
   rt pthread
   Boost::program_options yaml-cpp fmt
   ${ONNXRUNTIME_DIR}/lib/libonnxruntime.so.1.22.0
-
-  ZLIB::ZLIB
 )
 
 file(GLOB_RECURSE ADD_SRC_LIST ${PROJECT_SOURCE_DIR}/src/*.cpp)
