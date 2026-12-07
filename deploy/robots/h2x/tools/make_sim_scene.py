@@ -1,8 +1,8 @@
 #!/usr/bin/env python3
-"""Build the sim2sim MuJoCo scene for H2X 25p9 from the *training* asset.
+"""Build the sim2sim MuJoCo scene for H2X from the *training* asset.
 
 Physics comes from the same files the SuperMimic policy was trained on:
-  sim/h2x.xml           bodies, inertias, joint limits, effort limits (H2X 25p9 training asset)
+  sim/h2x.xml           bodies, inertias, joint limits, effort limits (H2X training asset)
   sim/actuators.json    armature + the joint losses h2x_constants.py derives from it
                         (frictionloss = 3% Y1, damping = min(0.3 Y1 / X1, 3))
   collision settings    contype 0 / conaffinity 1 / condim 3 / friction 0.8 / solref (0.01, 1)

@@ -6,7 +6,7 @@ robot_scene: "src/assets/robots/unitree_g1/xmls/scene_g1.xml"
 #robot_scene: "src/assets/robots/unitree_h1_2/xmls/scene_h1_2.xml"
 #robot: "h2"
 #robot_scene: "src/assets/robots/unitree_h2/xmls/scene_h2.xml"
-#robot: "h2x"   # H2X 25p9 (deploy/robots/h2x); also set enable_elastic_band: 1
+#robot: "h2x"   # H2X SuperMimic (deploy/robots/h2x); also set enable_elastic_band: 1
 #robot_scene: "deploy/robots/h2x/sim/scene_h2x_sim.xml"
 #robot: "go2"
 #robot_scene: "src/assets/robots/unitree_go2/xmls/scene_go2.xml"

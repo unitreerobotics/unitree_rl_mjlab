@@ -1,6 +1,6 @@
 #pragma once
 
-// SuperMimic tracking state for H2X (25p9).
+// SuperMimic tracking state for H2X.
 //
 // Runs the policy_motion.onnx exported by the SuperMimic trainer:
 //   inputs  obs[1,1590], time_step[1,1]  ->  output actions[1,23]

@@ -2,7 +2,7 @@
 
 [English](README.md)
 
-本分支在宇树 **H2X（25p9，31 自由度）** 上实现基于 [SuperMimic](https://github.com/HybridRobotics/supermimic)
+本分支在宇树 **H2X（31 自由度）** 上实现基于 [SuperMimic](https://github.com/HybridRobotics/supermimic)
 （可微世界模型 + actor-critic）的全身动作跟踪：一个策略跟踪 LAFAN1 全部 77 条重定向动作，并部署到实物。
 
 仓库包含完整的训练代码、动作数据、训练好的模型和部署程序。有 H2X 机器人即可：
@@ -35,7 +35,7 @@ unitree_rl_mjlab/
 │   ├── src/State_SuperMimic.cpp    #   SuperMimic 状态：观测、ONNX 推理、安全检查
 │   ├── config/config.yaml          #   状态机、按键、FixStand 姿态与增益、动作列表
 │   ├── config/policy/supermimic/   #   部署用策略（policy_motion.onnx）与参考动作（.npz）
-│   ├── sim/                        #   仿真用 H2X 25p9 模型（h2x.xml、meshes、actuators.json、场景）
+│   ├── sim/                        #   仿真用 H2X 模型（h2x.xml、meshes、actuators.json、场景）
 │   └── tools/                      #   export_onnx.py（checkpoint → ONNX）、make_sim_scene.py
 └── simulate/                       # unitree_mujoco 仿真器，通过 DDS 做 sim2sim
 ```
@@ -259,7 +259,7 @@ $PY src/supermimic/scripts/clip_motion_to_limits.py SuperMimic-GenCoord-H2X \
 ## 4. 部署
 
 控制程序运行在通过网线连接机器人的 PC 上（或连接仓库自带的 MuJoCo 仿真器），经宇树 DDS 通信。
-部署所需的内容全部在 `deploy/robots/h2x/` 中：训练好的策略（ONNX）、参考动作，以及仿真用的 H2X 25p9 机器人模型。
+部署所需的内容全部在 `deploy/robots/h2x/` 中：训练好的策略（ONNX）、参考动作，以及仿真用的 H2X 机器人模型。
 
 ```
 Passive ──L2+上──> FixStand ──(动作按键)──> SuperMimic 动作 ──(播放结束)──> FixStand

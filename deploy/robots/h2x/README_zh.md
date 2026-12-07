@@ -1,4 +1,4 @@
-# H2X (25p9) — FixStand + SuperMimic deployment
+# H2X —— 固定站立（FixStand）+ SuperMimic 部署
 
 The deployment guide is part of the repository README / 部署说明已合并到仓库根目录的 README：
 

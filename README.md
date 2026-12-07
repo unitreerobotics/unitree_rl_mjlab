@@ -3,7 +3,7 @@
 [中文](README_zh.md)
 
 This branch brings whole-body motion tracking with [SuperMimic](https://github.com/HybridRobotics/supermimic)
-(differentiable world model + actor-critic) to the Unitree **H2X (25p9, 31 DoF)**: a single policy tracks all
+(differentiable world model + actor-critic) to the Unitree **H2X (31 DoF)**: a single policy tracks all
 77 retargeted LAFAN1 motions and runs on the real robot.
 
 The repository contains the full training code, the motion data, trained models and the deployment program.
@@ -37,7 +37,7 @@ unitree_rl_mjlab/
 │   ├── src/State_SuperMimic.cpp    #   SuperMimic state: observation, ONNX inference, safety checks
 │   ├── config/config.yaml          #   FSM, keys, FixStand pose/gains, motion list
 │   ├── config/policy/supermimic/   #   deployed policies (policy_motion.onnx) + reference clips (.npz)
-│   ├── sim/                        #   H2X 25p9 sim model (h2x.xml, meshes, actuators.json, scene)
+│   ├── sim/                        #   H2X sim model (h2x.xml, meshes, actuators.json, scene)
 │   └── tools/                      #   export_onnx.py (checkpoint -> ONNX), make_sim_scene.py
 └── simulate/                       # unitree_mujoco simulator for sim2sim over DDS
 ```
@@ -276,7 +276,7 @@ motions outside the training set has not been tested.
 
 The controller runs on a PC connected to the robot by Ethernet (or to the bundled MuJoCo simulator) and talks
 Unitree DDS. Everything it needs is in `deploy/robots/h2x/`: the trained policies (ONNX), the reference motions
-and the H2X 25p9 robot model for simulation.
+and the H2X robot model for simulation.
 
 ```
 Passive ──L2+Up──> FixStand ──(motion key)──> SuperMimic motion ──(motion finished)──> FixStand

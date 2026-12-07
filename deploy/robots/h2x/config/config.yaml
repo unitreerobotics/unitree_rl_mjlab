@@ -1,4 +1,4 @@
-# H2X (25p9) SuperMimic deployment.
+# H2X SuperMimic deployment.
 # Motor slots follow the Unitree SDK order: legs 0-11, waist 12-14, left arm 15-18 + wrist 19-21,
 # right arm 22-25 + wrist 26-28, head pitch 29, head yaw 30.
 #
@@ -168,8 +168,8 @@ FSM:
       right_shoulder_yaw_joint: [180.0, 10.0]
       right_elbow_joint: [150.0, 8.0]
 
-  # SuperMimic-GenCoord-H2X policy (run 2026-12-04_12-29-45_h2x_v4b_resume, model_00023000), trained on
-  # LAFAN1 walk1_subject2. 27 s clip (7.8 s - 34.8 s) that starts and ends quasi-static in double
+  # Single-clip SuperMimic-GenCoord-H2X policy trained on LAFAN1
+  # walk1_subject2. 27 s clip (7.8 s - 34.8 s) that starts and ends quasi-static in double
   # support near the FixStand pose, so FixStand can hand over and take the robot back.  Key: R2 + A
   SuperMimic:
     transitions:
@@ -179,7 +179,7 @@ FSM:
     start_frame: 389
     play_frames: 1350
 
-  # Multi-motion SuperMimic policy (run 2026-12-05_19-14-13_lafan_local_ws, model_00033000), trained on
+  # Multi-motion SuperMimic policy trained on all
   # 77 LAFAN1 clips retargeted to H2X. One policy, five reference clips; each state plays one segment.
 
   # Walk and turn (walk4_subject1 122.6 s).  Key: RB + up

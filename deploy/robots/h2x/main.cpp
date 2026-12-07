@@ -79,7 +79,7 @@ int main(int argc, char** argv)
     auto vm = param::helper(argc, argv);
 
     std::cout << " --- Unitree Robotics --- \n";
-    std::cout << "     H2X (25p9) SuperMimic Controller \n";
+    std::cout << "     H2X SuperMimic Controller \n";
 
     unitree::robot::ChannelFactory::Instance()->Init(0, vm["network"].as<std::string>());
 
