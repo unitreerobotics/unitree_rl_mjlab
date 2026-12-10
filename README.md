@@ -1,6 +1,5 @@
 # Unitree RL Mjlab
 
-
 ## ✳️ Overview
 Unitree RL Mjlab is a reinforcement learning project built upon the
 [mjlab](https://github.com/mujocolab/mjlab.git), using MuJoCo as its 
@@ -11,16 +10,31 @@ with best-in-class [MuJoCo](https://github.com/google-deepmind/mujoco_warp)
 physics to provide lightweight, modular abstractions for RL robotics research
 and sim-to-real deployment.
 
-H2X whole-body motion tracking with [SuperMimic](https://github.com/HybridRobotics/supermimic) is available on the [`supermimic`](https://github.com/unitreerobotics/unitree_rl_mjlab/tree/supermimic) branch, covering training and deployment.
+**Simulation**
 
-<div align="center">
+| GO2                              | G1                             | H1_2                               | G1_mimic                          |
+|----------------------------------|--------------------------------|------------------------------------|-----------------------------------|
+| ![go2](doc/gif/go2-velocity.gif) | ![g1](doc/gif/g1-velocity.gif) | ![h1_2](doc/gif/h1_2-velocity.gif) | ![g1_mimic](doc/gif/g1-mimic.gif) |
 
-| <div align="center">  MuJoCo </div>                                                                                                                                           | <div align="center"> Physical </div>                                                                                                                                               |
-|-------------------------------------------------------------------------------------------------------------------------------------------------------------------------------|------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------|
-| <div style="width:250px; height:150px; overflow:hidden;"><img src="doc/gif/g1-velocity.gif" style="width:100%; height:100%; object-fit:cover; object-position:center;"></div> | <div style="width:250px; height:150px; overflow:hidden;"><img src="doc/gif/g1-velocity-real.gif" style="width:100%; height:100%; object-fit:cover; object-position:center;"></div> |
+**Real robot**
 
-</div>
+| GO2                                                    | G1                                                    | H1_2           | G1_mimic                                           |
+|--------------------------------------------------------|-------------------------------------------------------|-----------------------------------------------------------|----------------------------------------------------|
+| <img src="doc/gif/go2-velocity-real.gif" width="300"/> | <img src="doc/gif/g1-velocity-real.gif" width="300"/> | <img src="doc/gif/h1_2-velocity-real.gif" width="300"/> | <img src="doc/gif/g1-mimic-real.gif" width="300"/> |
 
+### H2X SuperMimic — whole-body motion tracking
+
+The [`supermimic`](https://github.com/unitreerobotics/unitree_rl_mjlab/tree/supermimic) branch adds whole-body
+motion tracking on the **H2X** with [SuperMimic](https://github.com/HybridRobotics/supermimic): a single policy
+tracks 100STYLE motion clips and runs on the real robot. The branch ships the full training code, motion data,
+trained models and the deployment program, so you can deploy the included policies or train your own.
+
+| Skip | Punch |
+|---|---|
+| [![Skip](doc/gif/supermimic/03_skip.gif)](doc/gif/supermimic/03_skip.mp4) | [![Punch](doc/gif/supermimic/06_punch.gif)](doc/gif/supermimic/06_punch.mp4) |
+
+Left: reference motion in MuJoCo; right: the same policy on the real H2X.
+**More videos and the full guide are on the [`supermimic` branch](https://github.com/unitreerobotics/unitree_rl_mjlab/tree/supermimic).**
 
 ## 📦 Installation and Configuration
 
@@ -29,7 +43,6 @@ Please refer to [setup.md](doc/setup_en.md) for installation and configuration s
 This version targets **mjlab v1.6.0**, MuJoCo / MuJoCo-Warp 3.11, and RSL-RL 5.4.2.
 Upgrade an existing environment with `python -m pip install --upgrade -e .` from the repository root.
 Python 3.10–3.13 is supported; Python 3.11 is recommended.
-
 
 ## 🔁 Process Overview
 
@@ -40,7 +53,6 @@ The basic workflow for using reinforcement learning to achieve motion control is
 - **Train**: The agent interacts with the MuJoCo simulation and optimizes policies through reward maximization.
 - **Play**: Replay trained policies to verify expected behavior.
 - **Sim2Real**: Deploy trained policies to physical Unitree robots for real-world execution.
-
 
 ## 🛠️ Usage Guide
 
@@ -149,12 +161,6 @@ python scripts/play.py Unitree-G1-Tracking-No-State-Estimation --motion_file=src
 
 - During training, `policy.onnx` is also exported for deployment onto physical robots.
 
-**Visualization**：
-
-| GO2                              | G1                             | H1_2                               | G1_mimic                          |
-|----------------------------------|--------------------------------|------------------------------------|-----------------------------------|
-| ![go2](doc/gif/go2-velocity.gif) | ![g1](doc/gif/g1-velocity.gif) | ![h1_2](doc/gif/h1_2-velocity.gif) | ![g1_mimic](doc/gif/g1-mimic.gif) |
-
 ### 4. Real Deployment
 
 Before deployment, install the required communication tools:
@@ -231,13 +237,6 @@ cd deploy/robots/g1/build
 - `network`: The network interface used to connect to the robot. Use `lo` for simulation deployment, and `enp5s0` for the real robot(You can check it using the `ifconfig` command) 
 
 </div>
-
-**Deployment Results**：
-
-| GO2                                                    | G1                                                    | H1_2           | G1_mimic                                           |
-|--------------------------------------------------------|-------------------------------------------------------|----------------|----------------------------------------------------|
-| <img src="doc/gif/go2-velocity-real.gif" width="300"/> | <img src="doc/gif/g1-velocity-real.gif" width="300"/> | <img src="doc/gif/h1_2-velocity-real.gif" width="300"/> | <img src="doc/gif/g1-mimic-real.gif" width="300"/> |
-
 
 ## 🎉  Acknowledgements
 

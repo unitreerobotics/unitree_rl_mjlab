@@ -1,6 +1,5 @@
 # Unitree RL Mjlab
 
-
 ## ✳️ 概述
 
 Unitree RL Mjlab 是一个基于 [mjlab](https://github.com/mujocolab/mjlab.git) 构建的强化学习项目，
@@ -10,16 +9,30 @@ Mjlab 结合了 [Isaac Lab](https://github.com/isaac-sim/IsaacLab) 的成熟高�
 [MuJoCo](https://github.com/google-deepmind/mujoco_warp) 的高精度物理引擎，
 为强化学习机器人研究与 Sim-to-Real（仿真到实机） 部署提供了一个轻量化、模块化的框架。
 
-基于 [SuperMimic](https://github.com/HybridRobotics/supermimic) 的 H2X 全身动作跟踪见 [`supermimic`](https://github.com/unitreerobotics/unitree_rl_mjlab/tree/supermimic) 分支，包含训练与部署。
+**仿真**
 
-<div align="center">
+| GO2                              | G1                             | H1_2                               | G1_mimic                          |
+|----------------------------------|--------------------------------|------------------------------------|-----------------------------------|
+| ![go2](doc/gif/go2-velocity.gif) | ![g1](doc/gif/g1-velocity.gif) | ![h1_2](doc/gif/h1_2-velocity.gif) | ![g1_mimic](doc/gif/g1-mimic.gif) |
 
-| <div align="center">  MuJoCo </div>                                                                                                                                           | <div align="center"> Physical </div>                                                                                                                                               |
-|-------------------------------------------------------------------------------------------------------------------------------------------------------------------------------|------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------|
-| <div style="width:250px; height:150px; overflow:hidden;"><img src="doc/gif/g1-velocity.gif" style="width:100%; height:100%; object-fit:cover; object-position:center;"></div> | <div style="width:250px; height:150px; overflow:hidden;"><img src="doc/gif/g1-velocity-real.gif" style="width:100%; height:100%; object-fit:cover; object-position:center;"></div> |
+**实物**
 
-</div>
+| GO2                                                    | G1                                                    | H1_2           | G1_mimic                                           |
+|--------------------------------------------------------|-------------------------------------------------------|-----------------------------------------------------------|----------------------------------------------------|
+| <img src="doc/gif/go2-velocity-real.gif" width="300"/> | <img src="doc/gif/g1-velocity-real.gif" width="300"/> | <img src="doc/gif/h1_2-velocity-real.gif" width="300"/> | <img src="doc/gif/g1-mimic-real.gif" width="300"/> |
 
+### H2X SuperMimic —— 全身动作跟踪
+
+[`supermimic`](https://github.com/unitreerobotics/unitree_rl_mjlab/tree/supermimic) 分支在 **H2X** 上实现了基于
+[SuperMimic](https://github.com/HybridRobotics/supermimic) 的全身动作跟踪：一个策略跟踪 100STYLE 动作片段，并部署到实物。
+该分支包含完整的训练代码、动作数据、训练好的模型和部署程序，既可以直接部署自带的策略，也可以训练自己的策略。
+
+| 跳步 Skip | 出拳 Punch |
+|---|---|
+| [![跳步](doc/gif/supermimic/03_skip.gif)](doc/gif/supermimic/03_skip.mp4) | [![出拳](doc/gif/supermimic/06_punch.gif)](doc/gif/supermimic/06_punch.mp4) |
+
+左侧为 MuJoCo 中的参考动作，右侧为同一个策略在 H2X 实物上运行的效果。
+**更多视频和完整说明见 [`supermimic` 分支](https://github.com/unitreerobotics/unitree_rl_mjlab/tree/supermimic)。**
 
 ## 📦 安装配置
 
@@ -28,7 +41,6 @@ Mjlab 结合了 [Isaac Lab](https://github.com/isaac-sim/IsaacLab) 的成熟高�
 当前版本使用 **mjlab v1.6.0**，对应 MuJoCo / MuJoCo-Warp 3.11 和 RSL-RL 5.4.2。
 从旧环境升级时，在项目根目录执行 `python -m pip install --upgrade -e .`。
 Python 支持 3.10–3.13，推荐使用 3.11。
-
 
 ## 🔁 流程概览
 
@@ -39,7 +51,6 @@ Python 支持 3.10–3.13，推荐使用 3.11。
 - **训练**: 在 MuJoCo 模拟环境中让机器人与环境交互，并通过奖励函数最大化学习策略。
 - **仿真验证**: 加载训练好的策略进行回放，验证策略行为是否符合预期。
 - **仿真到实机**: 将策略部署到物理机器人上，实现真实环境中的运动控制。
-
 
 ## 🛠️ 使用指南
 
@@ -148,12 +159,6 @@ python scripts/play.py Unitree-G1-Tracking-No-State-Estimation --motion_file=src
 
 - 训练时在每次保存模型时会同步导出 policy.onnx 文件在同层目录下，可用于实物部署。
 
-**效果**：
-
-| GO2                              | G1                             | H1_2                               | G1_mimic                          |
-|----------------------------------|--------------------------------|------------------------------------|-----------------------------------|
-| ![go2](doc/gif/go2-velocity.gif) | ![g1](doc/gif/g1-velocity.gif) | ![h1_2](doc/gif/h1_2-velocity.gif) | ![g1_mimic](doc/gif/g1-mimic.gif) |
-
 ### 4. 实物部署
 
 实物部署前先确保主机安装了下列通信工具：
@@ -227,13 +232,6 @@ cd deploy/robots/g1/build
 - `network`: 连接机器人网卡名称，仿真部署使用 `lo`，实物机器人如 `enp5s0`(可使用 `ifconfig` 指令查看)
 
 </div>
-
-**实物效果**：
-
-| GO2                                                    | G1                                                    | H1_2                                                    | G1_mimic                                           |
-|--------------------------------------------------------|-------------------------------------------------------|---------------------------------------------------------|----------------------------------------------------|
-| <img src="doc/gif/go2-velocity-real.gif" width="300"/> | <img src="doc/gif/g1-velocity-real.gif" width="300"/> | <img src="doc/gif/h1_2-velocity-real.gif" width="300"/> | <img src="doc/gif/g1-mimic-real.gif" width="300"/> |
-
 
 ## 🎉  致谢
 
