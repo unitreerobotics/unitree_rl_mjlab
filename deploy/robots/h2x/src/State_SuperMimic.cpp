@@ -76,7 +76,11 @@ NpyArray npzLoad(const std::string& fname, const std::string& var)
     if (!fp)
         throw std::runtime_error("npz: cannot open " + fname);
     auto fail = [&](const std::string& why) {
-        std::fclose(fp);
+        if (fp)
+        {
+            std::fclose(fp);
+            fp = nullptr;
+        }
         throw std::runtime_error("npz " + fname + ": " + why);
     };
     while (true)
@@ -101,9 +105,13 @@ NpyArray npzLoad(const std::string& fname, const std::string& var)
                 }
                 k += 4 + len;
             }
+        const uint16_t flags = h[6] | (h[7] << 8);
+        if ((flags & 0x0008u) && size == 0)
+            fail("ZIP data descriptors are not supported");
         if (name != var + ".npy")
         {
-            std::fseek(fp, static_cast<long>(size), SEEK_CUR);
+            if (std::fseek(fp, static_cast<long>(size), SEEK_CUR) != 0)
+                fail("truncated archive while skipping " + name);
             continue;
         }
         if (method != 0)
@@ -112,19 +120,48 @@ NpyArray npzLoad(const std::string& fname, const std::string& var)
         if (std::fread(buf.data(), 1, size, fp) != size)
             fail("truncated " + var);
         std::fclose(fp);
-        const size_t hlen = static_cast<unsigned char>(buf[8]) | (static_cast<unsigned char>(buf[9]) << 8);
-        const std::string header(buf.data() + 10, hlen);
+        fp = nullptr;
+        if (buf.size() < 10 || std::memcmp(buf.data(), "\x93NUMPY", 6) != 0)
+            fail("invalid .npy header in " + var);
+        const uint8_t major = static_cast<unsigned char>(buf[6]);
+        size_t hdr_off = 0, hlen = 0;
+        if (major == 1)
+        {
+            hdr_off = 10;
+            hlen = static_cast<unsigned char>(buf[8]) | (static_cast<unsigned char>(buf[9]) << 8);
+        }
+        else if (major == 2 || major == 3)
+        {
+            if (buf.size() < 12)
+                fail("truncated .npy v2/v3 header in " + var);
+            hdr_off = 12;
+            hlen = static_cast<uint32_t>(static_cast<unsigned char>(buf[8])) |
+                   (static_cast<uint32_t>(static_cast<unsigned char>(buf[9])) << 8) |
+                   (static_cast<uint32_t>(static_cast<unsigned char>(buf[10])) << 16) |
+                   (static_cast<uint32_t>(static_cast<unsigned char>(buf[11])) << 24);
+        }
+        else
+            fail("unsupported .npy version in " + var);
+        if (hlen > buf.size() - hdr_off)
+            fail("truncated .npy header in " + var);
+        const std::string header(buf.data() + hdr_off, hlen);
         NpyArray a;
-        const auto d0 = header.find("'descr'") + 7, q0 = header.find('\'', d0) + 1;
-        a.descr = header.substr(q0, header.find('\'', q0) - q0);
+        const auto d_key = header.find("'descr'");
+        const auto q0 = (d_key == std::string::npos) ? std::string::npos : header.find('\'', d_key + 7);
+        const auto q1 = (q0 == std::string::npos) ? std::string::npos : header.find('\'', q0 + 1);
+        const auto sh_key = header.find("'shape'");
+        const auto s0 = (sh_key == std::string::npos) ? std::string::npos : header.find('(', sh_key);
+        const auto s1 = (s0 == std::string::npos) ? std::string::npos : header.find(')', s0 + 1);
+        if (q1 == std::string::npos || s1 == std::string::npos)
+            fail("malformed .npy header in " + var);
+        a.descr = header.substr(q0 + 1, q1 - q0 - 1);
         a.fortran = header.find("'fortran_order': True") != std::string::npos;
-        const auto s0 = header.find('(', header.find("'shape'")) + 1, s1 = header.find(')', s0);
-        std::stringstream ss(header.substr(s0, s1 - s0));
+        std::stringstream ss(header.substr(s0 + 1, s1 - s0 - 1));
         std::string tok;
         while (std::getline(ss, tok, ','))
             if (tok.find_first_not_of(' ') != std::string::npos)
                 a.shape.push_back(std::stoul(tok));
-        a.data.assign(buf.begin() + 10 + hlen, buf.end());
+        a.data.assign(buf.begin() + static_cast<std::ptrdiff_t>(hdr_off + hlen), buf.end());
         return a;
     }
 }
@@ -132,17 +169,34 @@ NpyArray npzLoad(const std::string& fname, const std::string& var)
 std::vector<float> npyFloats(const NpyArray& a)
 {
     std::vector<float> out(a.count());
-    if (a.descr == "<f4" && a.data.size() >= out.size() * 4)
-        std::memcpy(out.data(), a.data.data(), out.size() * 4);
-    else if (a.descr == "<f8" && a.data.size() >= out.size() * 8)
+    if (a.descr == "<f4" && a.data.size() / 4 >= out.size())
+    {
+        if (!out.empty())
+            std::memcpy(out.data(), a.data.data(), out.size() * 4);
+    }
+    else if (a.descr == "<f8" && a.data.size() / 8 >= out.size())
         for (size_t i = 0; i < out.size(); ++i)
         {
             double v;
             std::memcpy(&v, a.data.data() + i * 8, 8);
             out[i] = static_cast<float>(v);
         }
+    else if (a.descr == "<i4" && a.data.size() / 4 >= out.size())
+        for (size_t i = 0; i < out.size(); ++i)
+        {
+            int32_t v;
+            std::memcpy(&v, a.data.data() + i * 4, 4);
+            out[i] = static_cast<float>(v);
+        }
+    else if (a.descr == "<i8" && a.data.size() / 8 >= out.size())
+        for (size_t i = 0; i < out.size(); ++i)
+        {
+            int64_t v;
+            std::memcpy(&v, a.data.data() + i * 8, 8);
+            out[i] = static_cast<float>(v);
+        }
     else
-        throw std::runtime_error("npz: unsupported dtype " + a.descr);
+        throw std::runtime_error("npz: unsupported dtype or truncated data for " + a.descr);
     if (a.fortran && a.shape.size() == 2)
     {
         // column-major (rows, cols) -> row-major
@@ -163,6 +217,8 @@ std::vector<std::string> npyStrings(const NpyArray& a)
     if (a.descr.rfind("<U", 0) != 0)
         throw std::runtime_error("npz: expected unicode array, got " + a.descr);
     const size_t chars = std::stoul(a.descr.substr(2)), n = a.count();
+    if (chars > 0 && n > a.data.size() / 4 / chars)
+        throw std::runtime_error("npz: truncated unicode array");
     std::vector<std::string> out;
     for (size_t i = 0; i < n; ++i)
     {
@@ -344,10 +400,16 @@ void State_SuperMimic::loadMotion(const std::string& path)
         m->quat = npyFloats(npzLoad(path, "root_quat_w"));
         if (m->dq.size() != m->q.size() || m->quat.size() != static_cast<size_t>(m->frames) * 4)
             throw std::runtime_error("SuperMimic: npz array sizes inconsistent");
-        const float fps = npyFloats(npzLoad(path, "fps"))[0];
+        const auto fps_arr = npyFloats(npzLoad(path, "fps"));
+        if (fps_arr.empty())
+            throw std::runtime_error("SuperMimic: npz fps array is empty");
+        const float fps = fps_arr[0];
         if (std::abs(fps * step_dt_ - 1.0f) > 1e-3f)
             throw std::runtime_error("SuperMimic: motion fps must be 50");
         const auto names = npyStrings(npzLoad(path, "joint_names"));
+        if (names.size() != static_cast<size_t>(kJoints))
+            throw std::runtime_error("SuperMimic: npz joint_names must have " + std::to_string(kJoints) +
+                                     " entries, got " + std::to_string(names.size()));
         for (int j = 0; j < kJoints; ++j)
             if (names[j] != kSdkNames[sdk_of_[j]])
                 throw std::runtime_error("SuperMimic: npz joint order differs from ONNX metadata at " + names[j]);
