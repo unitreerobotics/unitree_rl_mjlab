@@ -3,22 +3,43 @@
 [English](README.md)
 
 本分支在宇树 **H2X（31 自由度）** 上实现基于 [SuperMimic](https://github.com/HybridRobotics/supermimic)
-（可微世界模型 + actor-critic）的全身动作跟踪：一个策略跟踪 LAFAN1 全部 77 条重定向动作，并部署到实物。
+（可微世界模型 + actor-critic）的全身动作跟踪：一个策略跟踪 100STYLE 数据集重定向后的 891 段动作（约 21 小时），并部署到实物。
+仓库附带其中 10 段（即部署的 10 个动作）和用全部 891 段训练好的模型。
 
 仓库包含完整的训练代码、动作数据、训练好的模型和部署程序。有 H2X 机器人即可：
 
-* **直接部署**仓库自带的策略（见[第 4 节](#4-部署)）；
-* 或者**训练自己的策略**（[第 2 节](#2-训练)），导出后按同样方式部署。
+* **直接部署**仓库自带的策略（见[第 5 节](#5-部署)）；
+* 或者**训练自己的策略**（[第 3 节](#3-训练)），导出后按同样方式部署。
 
-## 1. 项目结构
+## 1. 效果视频：参考动作 vs 实物
+
+
+左侧为 100STYLE 参考动作在 MuJoCo 中的回放，右侧为同一个策略、同一段 20 s 动作在 H2X 实物上运行的录像。
+两侧按动作起始时刻对齐，点击动图可查看完整视频（各 20 s）。
+
+| 踏步 March | 莫里斯舞 Morris |
+|---|---|
+| [![踏步](supermimic_H2X/video/compare/01_march.gif)](supermimic_H2X/video/compare/01_march.mp4) | [![莫里斯舞](supermimic_H2X/video/compare/02_morris.gif)](supermimic_H2X/video/compare/02_morris.mp4) |
+| **跳步 Skip** | **甩腿 FlickLegs** |
+| [![跳步](supermimic_H2X/video/compare/03_skip.gif)](supermimic_H2X/video/compare/03_skip.mp4) | [![甩腿](supermimic_H2X/video/compare/04_flick_legs.gif)](supermimic_H2X/video/compare/04_flick_legs.mp4) |
+| **摆肩 SwingShoulders** | **出拳 Punch** |
+| [![摆肩](supermimic_H2X/video/compare/05_swing_shoulders.gif)](supermimic_H2X/video/compare/05_swing_shoulders.mp4) | [![出拳](supermimic_H2X/video/compare/06_punch.gif)](supermimic_H2X/video/compare/06_punch.mp4) |
+| **空手劈 KarateChop** | **振臂 Flapping** |
+| [![空手劈](supermimic_H2X/video/compare/07_karate_chop.gif)](supermimic_H2X/video/compare/07_karate_chop.mp4) | [![振臂](supermimic_H2X/video/compare/08_flapping.gif)](supermimic_H2X/video/compare/08_flapping.mp4) |
+| **抡臂 SwingArmsRound** | **优雅臂 GracefulArms** |
+| [![抡臂](supermimic_H2X/video/compare/09_swing_arms_round.gif)](supermimic_H2X/video/compare/09_swing_arms_round.mp4) | [![优雅臂](supermimic_H2X/video/compare/10_graceful_arms.gif)](supermimic_H2X/video/compare/10_graceful_arms.mp4) |
+
+原始素材在 `supermimic_H2X/video/sim/`（参考动作回放）和 `supermimic_H2X/video/real/`（实物拍摄），文件名一一对应。
+
+## 2. 项目结构
 
 ```
 unitree_rl_mjlab/
 ├── supermimic_H2X/                 # 训练（独立的 Python 环境）
 │   ├── env.sh                      #   每次运行前 source，设置 PYTHONPATH 和 $PY
-│   ├── data/                       #   77 条重定向到 H2X 的 LAFAN1 动作（.npz，50 fps）
-│   ├── model/                      #   训练好的模型：actor.pt、world_model.pt、run_config.json、eval_77_clips.csv
-│   ├── video/                      #   效果视频：compare/（仿真|实物拼接）、sim/、real/
+│   ├── data/                       #   10 段重定向到 H2X 的 100STYLE 动作（.npz，50 fps；部署的 10 个动作）
+│   ├── model/                      #   训练好的模型：actor.pt、world_model.pt、run_config.json、eval_20_clips.csv
+│   ├── video/                      #   效果视频：compare/（参考|实物拼接）、sim/（参考动作）、real/（实物）
 │   ├── mjlab_research/             #   mjlab（MuJoCo-Warp 仿真与 RL 环境）
 │   │   └── src/mjlab/
 │   │       ├── asset_zoo/robots/h2x/       # H2X 模型 h2x.xml、网格、电机参数 actuators.json
@@ -47,9 +68,9 @@ supermimic_H2X 训练 ──> checkpoint ──export_onnx.py──> policy_moti
                                                         ──> deploy/robots/h2x ──> sim2sim ──> 真机
 ```
 
-## 2. 训练
+## 3. 训练
 
-### 2.1 环境配置
+### 3.1 环境配置
 
 **依赖**：Linux、NVIDIA GPU（显存 24 GB 及以上，推荐 RTX 4090）、[uv](https://docs.astral.sh/uv/)。Python 3.13 由 uv 自动安装。
 训练使用 `supermimic_H2X/` 自己的环境，与仓库原有的 mjlab 训练环境无关。
@@ -82,19 +103,21 @@ $PY -m pytest -q tests
 
 **本节以下命令都在 `supermimic_H2X/supermimic/` 目录下、执行 `source ../env.sh` 之后运行。**
 
-### 2.2 有数据：直接训练
+### 3.2 有数据：直接训练
 
-在全部 77 条动作上从零训练（RTX 4090 上约 0.13 s/迭代，6 万次迭代约 2.2 小时）：
+从零训练。仓库自带的模型就是用这条命令、在全部 891 段 100STYLE 动作上训练的（RTX 4090 D 上约 0.16 s/迭代），
+取第 31,325 次迭代的 checkpoint。仓库里只附带 10 段动作，下面的命令会在这 10 段上训练；
+换成自己的数据时把 `--motion-file` 指向自己的 npz 即可（见 3.4）：
 
 ```bash
 $PY src/supermimic/scripts/train.py SuperMimic-GenCoord-H2X \
   --num-envs 4096 --motion-file "../data/*.npz" \
-  --runner.run-name lafan77 \
+  --runner.run-name style100 \
   --runner.actor-obs proprio --runner.history-length 10 \
   --runner.optimizer adam --runner.action-noise-std 0.1 \
-  --runner.lr-schedule cosine --runner.lr-decay-iterations 50000 --runner.lr-final-ratio 0.03 \
+  --runner.lr-schedule cosine --runner.lr-decay-iterations 30000 --runner.lr-final-ratio 0.03 \
   --runner.reset-bin-duration-s 1.0 \
-  --runner.max-iterations 60000 \
+  --runner.max-iterations 35000 \
   --runner.log-interval 10 --runner.save-interval 1000 --runner.keep-last-checkpoints 10
 ```
 
@@ -142,22 +165,22 @@ uv run --no-sync --with "setuptools<81" tensorboard \
 
 主要关注 `Mean reward`、`Train/normalized_step_reward`、`Metrics/motion/error_{body_pos,joint_pos}` 和 `Loss/state`（世界模型误差）。
 
-### 2.3 有模型：直接测试
+### 3.3 有模型：直接测试
 
-**评估**（77 条动作在一张 4090 上约 10 分钟）：
+**评估**：
 
 ```bash
 $PY src/supermimic/scripts/evaluate.py SuperMimic-GenCoord-H2X \
-  --checkpoint ../model --motion-file "../data/*.npz" --output ../model/eval.json
+  --checkpoint ../model --motion-file "../data/100STYLE_March_FR.npz,../data/100STYLE_Punch_TR1.npz" --output ../model/eval.json
 ```
 
-输出成功率、归一化回报和各项误差。`--motion-file` 也可以只给几条动作，例如 `"../data/walk1_subject1.npz,../data/dance1_subject3.npz"`。
+输出成功率、归一化回报和各项误差。`--motion-file` 可以给几条动作，也可以用 `"../data/*.npz"` 评估附带的全部 10 段。
 
 **网页回放：**
 
 ```bash
 $PY src/supermimic/scripts/play.py SuperMimic-GenCoord-H2X \
-  --checkpoint ../model --motion-file ../data/dance1_subject3.npz
+  --checkpoint ../model --motion-file ../data/100STYLE_Punch_TR1.npz
 ```
 
 终端会打印访问地址（默认端口 8080，可用 `--port` 修改），在浏览器中打开即可。
@@ -166,7 +189,7 @@ $PY src/supermimic/scripts/play.py SuperMimic-GenCoord-H2X \
 
 ```bash
 MUJOCO_GL=egl $PY src/supermimic/scripts/record_rollout.py SuperMimic-GenCoord-H2X \
-  --checkpoint ../model --motion-file ../data/dance1_subject3.npz \
+  --checkpoint ../model --motion-file ../data/100STYLE_Punch_TR1.npz \
   --duration-s 30 --output ../video/my_rollout.mp4
 ```
 
@@ -174,7 +197,7 @@ MUJOCO_GL=egl $PY src/supermimic/scripts/record_rollout.py SuperMimic-GenCoord-H
 
 `--checkpoint` 也可以指向自己训练得到的 checkpoint 目录（`supermimic/logs/SuperMimic-GenCoord-H2X/<run>/checkpoints/model_<迭代数>`）。
 
-### 2.4 使用自己的动作数据
+### 3.4 使用自己的动作数据
 
 数据格式为 mjlab 的 `.npz`，50 fps，关节顺序与 `h2x.xml` 相同：
 
@@ -194,69 +217,39 @@ $PY src/supermimic/scripts/clip_motion_to_limits.py SuperMimic-GenCoord-H2X \
   --input ../data/my_motion.npz --output ../data/my_motion_clipped.npz
 ```
 
-### 2.5 机器人与训练设置
+### 3.5 机器人与训练设置
 
 - **控制**：策略控制 23 个关节（腿 12、腰 3、大臂和小臂 8），头部 2 个、手腕 6 个关节直接跟随参考动作。
 - **观测**：本体感觉加 10 帧历史，与实物部署接口一致。
 - **仿真到实物**：关节加入干摩擦和粘滞阻尼；训练中随机化脚底摩擦、躯干和小臂的质量与质心、关节编码器偏差、PD 增益、关节摩擦与阻尼、并联关节惯量。
   这些随机化参数会作为模拟上下文输入世界模型。动作变化率惩罚高于原始 G1 配方，以减少抖动。
 
-## 3. 效果
+## 4. 训练规模与评估
 
-### 3.1 仿真 vs 实物
-
-左侧为仿真（MuJoCo），右侧为实物。点击动图可查看完整视频（约 20–23 s）。
-
-| 推拳行走 | 抱头舞蹈 |
-|---|---|
-| [![推拳行走](supermimic_H2X/video/compare/2_push_fist_walk.gif)](supermimic_H2X/video/compare/2_push_fist_walk.mp4) | [![抱头舞蹈](supermimic_H2X/video/compare/4_dance_hand_head.gif)](supermimic_H2X/video/compare/4_dance_hand_head.mp4) |
-| **挥手下蹲** | **大幅扭转** |
-| [![挥手下蹲](supermimic_H2X/video/compare/5_dance_wave_squat.gif)](supermimic_H2X/video/compare/5_dance_wave_squat.mp4) | [![大幅扭转](supermimic_H2X/video/compare/6_dance_big_twist.gif)](supermimic_H2X/video/compare/6_dance_big_twist.mp4) |
-
-原始素材在 `supermimic_H2X/video/sim/`（仿真录屏）和 `supermimic_H2X/video/real/`（实物拍摄），同名文件一一对应。
-[`model_rollout_dance1_subject3.mp4`](supermimic_H2X/video/model_rollout_dance1_subject3.mp4) 是本模型在物理仿真中完整跟踪
-`dance1_subject3`（131 s）的回放，左为策略、右为参考动作。
-
-### 3.2 训练规模
+### 4.1 训练规模
 
 | 项目 | 数值 |
 |---|---|
-| 硬件 | 单张 RTX 4090 |
-| 训练数据 | LAFAN1 全部 77 条动作，约 4.6 小时（50 fps，82.7 万帧） |
+| 硬件 | 单张 RTX 4090 D（24 GB） |
+| 训练数据 | 100STYLE 891 段动作，约 21.3 小时（50 fps，382.7 万帧；仓库只附带其中 10 段） |
 | 并行环境 | 4096 |
-| 训练时长 | 33,000 次迭代，约 70 分钟 |
-| 采集的仿真数据 | 约 1.35 亿步（每次迭代 4096 个环境各走一步），相当于约 750 小时的机器人动作 |
+| 训练时长 | 31,325 次迭代，约 1 小时 22 分 |
+| 采集的仿真数据 | 约 1.28 亿步（每次迭代 4096 个环境各走一步），相当于约 710 小时的机器人动作 |
 
-### 3.3 评估结果
+### 4.2 评估结果
 
-每条动作从第 1 帧完整播放到最后一帧；所有随机化取名义值，观测不加噪声，策略输出确定性动作。
+在 20 条展示动作上评估，每条从第 1 帧完整播放到最后一帧；所有随机化取名义值，观测不加噪声，策略输出确定性动作。
 根节点高度或姿态偏离参考超过阈值即判为失败（摔倒）。
-
-本项目只考虑平地动作，`obstacles` 类（翻越障碍物，需要障碍地形，共 17 条）不在考虑范围内，以下统计不包含这一类，共 60 条动作（约 3.6 小时）：
 
 | 成功率（未摔倒） | 归一化回报 | 刚体位置误差 | 刚体姿态误差 | 关节角误差 |
 |---|---|---|---|---|
-| 59/60（98%） | 0.772 | 0.053 m | 0.149 rad | 0.677 rad |
+| 20/20（100%） | 0.800 | 0.043 m | 0.113 rad | 0.539 rad |
 
-按动作类别：
+逐条结果见 `supermimic_H2X/model/eval_20_clips.csv`。
 
-| 类别 | 条数 | 成功 | 归一化回报 | 表现最好的两条 |
-|---|---|---|---|---|
-| walk | 12 | 12 | 0.848 | walk4_subject1、walk1_subject1 |
-| aiming | 5 | 5 | 0.824 | aiming1_subject1、aiming2_subject3 |
-| push / pushAndFall / pushAndStumble | 6 | 6 | 0.78–0.90 | push1_subject2、pushAndFall1_subject1 |
-| multipleActions | 4 | 4 | 0.764 | multipleActions1_subject4、multipleActions1_subject2 |
-| fight / fightAndSports | 5 | 5 | 0.75–0.76 | fight1_subject5、fightAndSports1_subject4 |
-| jumps | 3 | 3 | 0.757 | jumps1_subject1、jumps1_subject5 |
-| sprint / run | 6 | 6 | 0.72–0.74 | sprint1_subject2、run1_subject2 |
-| ground / fallAndGetUp | 11 | 11 | 0.72–0.73 | ground1_subject1、fallAndGetUp3_subject1 |
-| dance | 8 | 7 | 0.724 | dance1_subject3、dance2_subject3 |
+**已知限制**：评估只覆盖 20 条展示动作；全部 891 段没有逐条评估；没有在训练集以外的动作上验证泛化能力。
 
-逐条结果见 `supermimic_H2X/model/eval_77_clips.csv`。
-
-**已知限制**：只考虑平地动作，需要障碍地形的 `obstacles` 类不在考虑范围内；没有在训练集以外的动作上验证泛化能力。
-
-## 4. 部署
+## 5. 部署
 
 控制程序运行在通过网线连接机器人的 PC 上（或连接仓库自带的 MuJoCo 仿真器），经宇树 DDS 通信。
 部署所需的内容全部在 `deploy/robots/h2x/` 中：训练好的策略（ONNX）、参考动作，以及仿真用的 H2X 机器人模型。
@@ -271,32 +264,33 @@ Passive ──L2+上──> FixStand ──(动作按键)──> SuperMimic 动�
   仿真中可以一直站立，躯干受 80 N 推力也不倒。
 * **SuperMimic 动作**：共 10 个，都在 FixStand 下用组合键触发；动作播完后控制器自动切回 FixStand。
 
-### 4.1 动作与按键
+### 5.1 动作与按键
 
 所有动作按键**只在 FixStand 下有效**。先按住肩键，再按第二个键。
 
-| 按键 | 动作 | 时长 | 策略 / 参考 |
+| 按键 | 动作 | 时长 | 参考片段 |
 |---|---|---|---|
-| **R2 + A** | 行走（LAFAN1 walk1_subject2，7.8–34.8 s） | 27 s | `walk1_subject2` |
-| **R1 + 上** | 走路转身 | 20 s | `lafan_multi` / walk4_subject1 |
-| **R1 + 右** | 举拳行走 | 20 s | `lafan_multi` / push1_subject2 |
-| **R1 + 下** | 双手前推 | 20 s | `lafan_multi` / push1_subject2 |
-| **R1 + 左** | 半蹲瞄准 | 20 s | `lafan_multi` / aiming1_subject1 |
-| **R1 + A** | 跨步转身瞄准 | 20 s | `lafan_multi` / aiming1_subject1 |
-| **R1 + X** | 舞蹈（手扶头） | 20 s | `lafan_multi` / dance1_subject3 |
-| **R1 + Y** | 舞蹈（挥手深蹲） | 20 s | `lafan_multi` / dance1_subject3 |
-| **L1 + A** | 大幅伸腿弓步 | 20 s | `lafan_multi` / multipleActions1_subject4 |
-| **L1 + X** | 舞蹈大幅扭转 | 20 s | `lafan_multi` / dance1_subject3 |
+| **R2 + A** | 踏步 March | 20 s | 100STYLE_March_FR（7.3 s 起） |
+| **R1 + 上** | 莫里斯舞 Morris | 20 s | 100STYLE_Morris_BR（55.8 s 起） |
+| **R1 + 右** | 跳步 Skip | 20 s | 100STYLE_Skip_BR（4.5 s 起） |
+| **R1 + 下** | 甩腿 FlickLegs | 20 s | 100STYLE_FlickLegs_SR（4.9 s 起） |
+| **R1 + 左** | 摆肩 SwingShoulders | 20 s | 100STYLE_SwingShoulders_FR（6.2 s 起） |
+| **R1 + A** | 出拳 Punch | 20 s | 100STYLE_Punch_TR1（4.5 s 起） |
+| **R1 + X** | 空手劈 KarateChop | 20 s | 100STYLE_KarateChop_BR（5.7 s 起） |
+| **R1 + Y** | （空） | | |
+| **L1 + A** | 振臂 Flapping | 20 s | 100STYLE_Flapping_FW_seg01（4.3 s 起） |
+| **L1 + X** | 抡臂 SwingArmsRound | 20 s | 100STYLE_SwingArmsRound_TR1_seg01（31.4 s 起） |
+| **L1 + Y** | 优雅臂 GracefulArms | 20 s | 100STYLE_GracefulArms_FW（4.5 s 起） |
 | **L2 + 上** | Passive → FixStand | | |
 | **L2 + B** | 任意状态 → Passive（阻尼） | | |
 
-自带策略：`lafan_multi` 就是 `supermimic_H2X/model` 导出的 ONNX；`walk1_subject2` 是 R2 + A 行走用的单片段策略。
+所有动作共用 `deploy/robots/h2x/config/policy/supermimic/100style/` 下的同一个策略（即 `supermimic_H2X/model` 导出的
+ONNX）；每个状态播放对应片段的 20 s 窗口（50 Hz 下 1000 帧）。
 
-> **安全提示**：所有动作都从接近 FixStand 的姿态开始。只有 R2 + A 的行走片段专门选了**结束时也静止直立**；
-> 另外 9 个动作在 20 s 处直接结束，此时 FixStand（没有平衡控制）不一定接得住机器人。真机上请保持吊架或保护绳，
-> 随时准备按 **L2 + B**。
+> **安全提示**：所有动作都从接近 FixStand 的姿态开始（首帧接近站姿、手臂下垂），但动作在 20 s 处直接结束，
+> 此时 FixStand（没有平衡控制）不一定接得住机器人。真机上请保持吊架或保护绳，随时准备按 **L2 + B**。
 
-### 4.2 环境依赖与编译
+### 5.2 环境依赖与编译
 
 * Ubuntu 20.04 / 22.04，x86_64 PC
 * [cyclonedds](https://github.com/eclipse-cyclonedds/cyclonedds.git) 与 [unitree_sdk2](https://github.com/unitreerobotics/unitree_sdk2.git)
@@ -311,7 +305,7 @@ cmake .. && make -j
 
 CMake 会在默认路径或 `/opt/unitree_robotics` 下查找 unitree_sdk2。
 
-### 4.3 仿真验证（sim2sim）—— 上真机前先做
+### 5.3 仿真验证（sim2sim）—— 上真机前先做
 
 编译仿真器：
 ```bash
@@ -336,7 +330,7 @@ cd deploy/robots/h2x/build && ./h2x_ctrl --network=lo
 
 不用弹力绳的方式：`enable_elastic_band: 0`、`start_paused: 2`，仿真器会等控制器下发关节刚度（进入 FixStand）后才开始物理，机器人以站姿开局。
 
-### 4.4 真机部署
+### 5.4 真机部署
 
 1. **吊装上电**：机器人挂在吊架上开机，等待进入`零力矩模式`。
 2. **调试模式**：遥控器按 **L2 + R2**，机器人进入`调试模式`（关节阻尼），机载运动控制让出底层指令通道。
@@ -352,7 +346,7 @@ cd deploy/robots/h2x/build && ./h2x_ctrl --network=lo
 
 手柄信号从 `rt/lowstate` 读取（即与机器人配对的宇树遥控器）。真机上不要打开 `virtual_remote_keys`。
 
-### 4.5 安全机制
+### 5.5 安全机制
 
 | 条件 | 动作 |
 |---|---|
@@ -364,7 +358,7 @@ cd deploy/robots/h2x/build && ./h2x_ctrl --network=lo
 
 每次动作都会记录到 `deploy/robots/h2x/log/supermimic/supermimic_<时间>.csv`（每帧的参考 / 指令 / 实测关节角与关节力矩）。
 
-### 4.6 部署自己训练的策略
+### 5.6 部署自己训练的策略
 
 1. **导出 ONNX**：多动作训练的 checkpoint 只保存 `actor.pt`（数据量小的训练会自动在 checkpoint 中导出 `policy_motion.onnx`）。
    在 `supermimic_H2X/supermimic` 下 `source ../env.sh` 后运行：
@@ -375,7 +369,7 @@ cd deploy/robots/h2x/build && ./h2x_ctrl --network=lo
        --output ../../deploy/robots/h2x/config/policy/supermimic/my_policy/exported/policy_motion.onnx
    ```
    `--clip` 任选一条训练片段即可，它只写进控制器不使用的输出。装有 onnxruntime 时，脚本会对比 ONNX 与 torch 策略的输出。
-   （用 `--checkpoint ../model` 导出的结果与自带的 `lafan_multi` 策略完全一致。）
+   （用 `--checkpoint ../model` 导出的结果也是这个策略。）
 2. **复制参考动作**：把要播放的片段从 `supermimic_H2X/data/`（或自己的动作，先用 `clip_motion_to_limits.py` 裁到限位内）复制到
    `deploy/robots/h2x/config/policy/supermimic/my_policy/params/`。
 3. **加状态**：在 `deploy/robots/h2x/config/config.yaml` 中为每个动作加一个状态：
@@ -398,7 +392,7 @@ cd deploy/robots/h2x/build && ./h2x_ctrl --network=lo
    希望播完能安全交还 FixStand 的话，结束帧也按同样标准选。共用同一个策略或 npz 的多个状态只加载一次。
 4. **先 sim2sim（4.3），再真机（4.4）。**
 
-### 4.7 策略接口
+### 5.7 策略接口
 
 `policy_motion.onnx`：输入 `obs[1,1590]`、`time_step[1,1]`，输出 `actions[1,23]`（其余输出不使用）。ONNX 元数据中
 带有关节名、kp/kd、默认姿态和动作缩放，控制器启动时从中读取，并与参考 npz 交叉核对。
@@ -416,7 +410,7 @@ cd deploy/robots/h2x/build && ./h2x_ctrl --network=lo
 `deploy/robots/h2x/tools/make_sim_scene.py` 根据 `sim/h2x.xml` 和 `sim/actuators.json` 重新生成 `sim/scene_h2x_sim.xml`（armature、
 关节摩擦/阻尼、接触参数与训练一致；31 个电机按 SDK 顺序；1 ms 步长，因为仿真器在独立的 1 kHz 线程里计算 PD）。
 
-## 5. 其他机器人
+## 6. 其他机器人
 
 仓库中 `src/`、`scripts/` 和 `deploy/robots/` 下其他机器人（GO2、A2、AS2、G1、R1、H1_2、H2）的速度跟踪与动作模仿训练、部署
 保持 unitree_rl_mjlab 原样，说明见 [main 分支的 README](https://github.com/unitreerobotics/unitree_rl_mjlab/blob/main/README_zh.md)。
@@ -442,7 +436,7 @@ cd deploy/robots/h2x/build && ./h2x_ctrl --network=lo
 - [rsl_rl](https://github.com/leggedrobotics/rsl_rl.git)：强化学习算法实现。
 - SuperMimic 致谢的 [ControlVAE](https://github.com/heyuanYao-pku/Control-VAE)、
   [robotic_world_model](https://github.com/leggedrobotics/robotic_world_model)、[DreamerV3](https://github.com/danijar/dreamerv3)。
-- [LAFAN1](https://github.com/ubisoft/ubisoft-laforge-animation-dataset)（Ubisoft La Forge，CC BY-NC-ND 4.0）：动作数据的原始动捕来源。
+- [100STYLE](https://www.ianxmason.com/100style/)（Mason, Starke, Komura, 2022）：动作数据的原始动捕来源。
 
 使用本仓库时，请引用 SuperMimic 与 mjlab：
 
@@ -459,7 +453,8 @@ cd deploy/robots/h2x/build && ./h2x_ctrl --network=lo
 }
 ```
 
-使用 LAFAN1 动作时，请遵守其许可并引用：Harvey et al., *Robust Motion In-betweening*, ACM TOG (SIGGRAPH) 2020。
+使用 100STYLE 动作时，请遵守其许可并引用：Mason, Starke, Komura, *Real-Time Style Modelling of Human Locomotion via
+Feature-Wise Transformations and Local Motion Phases*, Proc. ACM Comput. Graph. Interact. Tech. (I3D) 2022。
 
 ## 📄 许可证
 

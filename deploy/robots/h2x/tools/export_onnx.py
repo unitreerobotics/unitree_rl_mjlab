@@ -9,7 +9,7 @@ deploy controller uses only the `actions` output (it reads the reference from th
 Run it with the training environment, from supermimic_H2X/supermimic after `source ../env.sh`:
 
   $PY ../../deploy/robots/h2x/tools/export_onnx.py \
-      --checkpoint ../model --clip ../data/walk1_subject1.npz \
+      --checkpoint ../model --clip ../data/100STYLE_March_FR.npz \
       --output ../../deploy/robots/h2x/config/policy/supermimic/my_policy/exported/policy_motion.onnx
 
 `--checkpoint` is a directory holding `actor.pt` and `world_model.pt`, with `run_config.json` in it or two

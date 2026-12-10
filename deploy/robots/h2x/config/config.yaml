@@ -3,8 +3,8 @@
 # right arm 22-25 + wrist 26-28, head pitch 29, head yaw 30.
 #
 # Keys (remote): L2 + Up  -> FixStand (stable position-controlled stand)
-#   in FixStand: R2 + A                              -> walking clip (SuperMimic)
-#                R1 + Up / Right / Down / Left / A / X / Y, L1 + A / X -> the nine lafan_multi motions
+#   in FixStand: R2 + A                              -> March (SuperMimic)
+#                R1 + Up / Right / Down / Left / A / X, L1 + A / X / Y -> the nine motions below
 #                (each motion returns to FixStand when it finishes)
 #                L2 + B   -> Passive (damping) at any time
 
@@ -21,31 +21,31 @@ FSM:
     SuperMimic:
       id: 3
       type: SuperMimic
-    SM_WalkTurn:
+    SM_Morris:
       id: 4
       type: SuperMimic
-    SM_PunchWalk:
+    SM_Skip:
       id: 5
       type: SuperMimic
-    SM_PushForward:
+    SM_FlickLegs:
       id: 6
       type: SuperMimic
-    SM_AimCrouch:
+    SM_SwingShoulders:
       id: 7
       type: SuperMimic
-    SM_AimLungeTurn:
+    SM_Punch:
       id: 8
       type: SuperMimic
-    SM_DanceHandHead:
+    SM_KarateChop:
       id: 9
       type: SuperMimic
-    SM_DanceWaveSquat:
+    SM_Flapping:
       id: 10
       type: SuperMimic
-    SM_LegExtension:
+    SM_SwingArmsRound:
       id: 11
       type: SuperMimic
-    SM_DanceBigTwist:
+    SM_GracefulArms:
       id: 12
       type: SuperMimic
 
@@ -78,15 +78,15 @@ FSM:
     transitions:
       Passive: LT + B.on_pressed
       SuperMimic: RT + A.on_pressed
-      SM_WalkTurn: RB + up.on_pressed
-      SM_PunchWalk: RB + right.on_pressed
-      SM_PushForward: RB + down.on_pressed
-      SM_AimCrouch: RB + left.on_pressed
-      SM_AimLungeTurn: RB + A.on_pressed
-      SM_DanceHandHead: RB + X.on_pressed
-      SM_DanceWaveSquat: RB + Y.on_pressed
-      SM_LegExtension: LB + A.on_pressed
-      SM_DanceBigTwist: LB + X.on_pressed
+      SM_Morris: RB + up.on_pressed
+      SM_Skip: RB + right.on_pressed
+      SM_FlickLegs: RB + down.on_pressed
+      SM_SwingShoulders: RB + left.on_pressed
+      SM_Punch: RB + A.on_pressed
+      SM_KarateChop: RB + X.on_pressed
+      SM_Flapping: LB + A.on_pressed
+      SM_SwingArmsRound: LB + X.on_pressed
+      SM_GracefulArms: LB + Y.on_pressed
     kp: [
       440.000, 569.770, 569.770, 569.770, 800.000, 800.000,
       440.000, 569.770, 569.770, 569.770, 800.000, 800.000,
@@ -168,97 +168,96 @@ FSM:
       right_shoulder_yaw_joint: [180.0, 10.0]
       right_elbow_joint: [150.0, 8.0]
 
-  # Single-clip SuperMimic-GenCoord-H2X policy trained on LAFAN1
-  # walk1_subject2. 27 s clip (7.8 s - 34.8 s) that starts and ends quasi-static in double
-  # support near the FixStand pose, so FixStand can hand over and take the robot back.  Key: R2 + A
+  # One SuperMimic-GenCoord-H2X policy trained on the 891 100STYLE clips retargeted to H2X; every state
+  # plays a 20 s window (1000 frames at 50 Hz) of one clip. Each window starts near the FixStand pose with the
+  # arms down, so FixStand can hand over. Windows end wherever the 20 s end.
+
+  # March (100STYLE_March_FR 7.3 s).  Key: RT + A
   SuperMimic:
     transitions:
       Passive: LT + B.on_pressed
-    policy: config/policy/supermimic/walk1_subject2/exported/policy_motion.onnx
-    motion_file: config/policy/supermimic/walk1_subject2/params/walk1_subject2.npz
-    start_frame: 389
-    play_frames: 1350
-
-  # Multi-motion SuperMimic policy trained on all
-  # 77 LAFAN1 clips retargeted to H2X. One policy, five reference clips; each state plays one segment.
-
-  # Walk and turn (walk4_subject1 122.6 s).  Key: RB + up
-  SM_WalkTurn:
-    transitions:
-      Passive: LT + B.on_pressed
-    policy: config/policy/supermimic/lafan_multi/exported/policy_motion.onnx
-    motion_file: config/policy/supermimic/lafan_multi/params/walk4_subject1.npz
-    start_frame: 6128
+    policy: config/policy/supermimic/100style/exported/policy_motion.onnx
+    motion_file: config/policy/supermimic/100style/params/100STYLE_March_FR.npz
+    start_frame: 364
     play_frames: 1000
 
-  # Walk with raised fists (push1_subject2 0.0 s).  Key: RB + right
-  SM_PunchWalk:
+  # Morris dance (100STYLE_Morris_BR 55.8 s).  Key: RB + up
+  SM_Morris:
     transitions:
       Passive: LT + B.on_pressed
-    policy: config/policy/supermimic/lafan_multi/exported/policy_motion.onnx
-    motion_file: config/policy/supermimic/lafan_multi/params/push1_subject2.npz
-    start_frame: 0
+    policy: config/policy/supermimic/100style/exported/policy_motion.onnx
+    motion_file: config/policy/supermimic/100style/params/100STYLE_Morris_BR.npz
+    start_frame: 2789
     play_frames: 1000
 
-  # Push with both arms (push1_subject2 21.2 s).  Key: RB + down
-  SM_PushForward:
+  # Skipping (100STYLE_Skip_BR 4.5 s).  Key: RB + right
+  SM_Skip:
     transitions:
       Passive: LT + B.on_pressed
-    policy: config/policy/supermimic/lafan_multi/exported/policy_motion.onnx
-    motion_file: config/policy/supermimic/lafan_multi/params/push1_subject2.npz
-    start_frame: 1062
+    policy: config/policy/supermimic/100style/exported/policy_motion.onnx
+    motion_file: config/policy/supermimic/100style/params/100STYLE_Skip_BR.npz
+    start_frame: 226
     play_frames: 1000
 
-  # Half-crouch aiming (aiming1_subject1 0.9 s).  Key: RB + left
-  SM_AimCrouch:
+  # Flicking legs (100STYLE_FlickLegs_SR 4.9 s).  Key: RB + down
+  SM_FlickLegs:
     transitions:
       Passive: LT + B.on_pressed
-    policy: config/policy/supermimic/lafan_multi/exported/policy_motion.onnx
-    motion_file: config/policy/supermimic/lafan_multi/params/aiming1_subject1.npz
-    start_frame: 44
+    policy: config/policy/supermimic/100style/exported/policy_motion.onnx
+    motion_file: config/policy/supermimic/100style/params/100STYLE_FlickLegs_SR.npz
+    start_frame: 244
     play_frames: 1000
 
-  # Step, turn and aim (aiming1_subject1 211.2 s).  Key: RB + A
-  SM_AimLungeTurn:
+  # Swinging shoulders (100STYLE_SwingShoulders_FR 6.2 s).  Key: RB + left
+  SM_SwingShoulders:
     transitions:
       Passive: LT + B.on_pressed
-    policy: config/policy/supermimic/lafan_multi/exported/policy_motion.onnx
-    motion_file: config/policy/supermimic/lafan_multi/params/aiming1_subject1.npz
-    start_frame: 10559
+    policy: config/policy/supermimic/100style/exported/policy_motion.onnx
+    motion_file: config/policy/supermimic/100style/params/100STYLE_SwingShoulders_FR.npz
+    start_frame: 310
     play_frames: 1000
 
-  # Dance, hand on head (dance1_subject3 4.6 s).  Key: RB + X
-  SM_DanceHandHead:
+  # Punching (100STYLE_Punch_TR1 4.5 s).  Key: RB + A
+  SM_Punch:
     transitions:
       Passive: LT + B.on_pressed
-    policy: config/policy/supermimic/lafan_multi/exported/policy_motion.onnx
-    motion_file: config/policy/supermimic/lafan_multi/params/dance1_subject3.npz
-    start_frame: 231
+    policy: config/policy/supermimic/100style/exported/policy_motion.onnx
+    motion_file: config/policy/supermimic/100style/params/100STYLE_Punch_TR1.npz
+    start_frame: 227
     play_frames: 1000
 
-  # Dance, wave and squat (dance1_subject3 80.4 s).  Key: RB + Y
-  SM_DanceWaveSquat:
+  # Karate chops (100STYLE_KarateChop_BR 5.7 s).  Key: RB + X
+  SM_KarateChop:
     transitions:
       Passive: LT + B.on_pressed
-    policy: config/policy/supermimic/lafan_multi/exported/policy_motion.onnx
-    motion_file: config/policy/supermimic/lafan_multi/params/dance1_subject3.npz
-    start_frame: 4018
+    policy: config/policy/supermimic/100style/exported/policy_motion.onnx
+    motion_file: config/policy/supermimic/100style/params/100STYLE_KarateChop_BR.npz
+    start_frame: 286
     play_frames: 1000
 
-  # Big leg-extension lunges (multipleActions1_subject4 70.0 s).  Key: LB + A
-  SM_LegExtension:
+  # Flapping arms (100STYLE_Flapping_FW_seg01 4.3 s).  Key: LB + A
+  SM_Flapping:
     transitions:
       Passive: LT + B.on_pressed
-    policy: config/policy/supermimic/lafan_multi/exported/policy_motion.onnx
-    motion_file: config/policy/supermimic/lafan_multi/params/multipleActions1_subject4.npz
-    start_frame: 3501
+    policy: config/policy/supermimic/100style/exported/policy_motion.onnx
+    motion_file: config/policy/supermimic/100style/params/100STYLE_Flapping_FW_seg01.npz
+    start_frame: 214
     play_frames: 1000
 
-  # Dance with large twists (dance1_subject3 104.2 s).  Key: LB + X
-  SM_DanceBigTwist:
+  # Swinging arms round (100STYLE_SwingArmsRound_TR1_seg01 31.4 s).  Key: LB + X
+  SM_SwingArmsRound:
     transitions:
       Passive: LT + B.on_pressed
-    policy: config/policy/supermimic/lafan_multi/exported/policy_motion.onnx
-    motion_file: config/policy/supermimic/lafan_multi/params/dance1_subject3.npz
-    start_frame: 5209
+    policy: config/policy/supermimic/100style/exported/policy_motion.onnx
+    motion_file: config/policy/supermimic/100style/params/100STYLE_SwingArmsRound_TR1_seg01.npz
+    start_frame: 1570
+    play_frames: 1000
+
+  # Graceful arms (100STYLE_GracefulArms_FW 4.5 s).  Key: LB + Y
+  SM_GracefulArms:
+    transitions:
+      Passive: LT + B.on_pressed
+    policy: config/policy/supermimic/100style/exported/policy_motion.onnx
+    motion_file: config/policy/supermimic/100style/params/100STYLE_GracefulArms_FW.npz
+    start_frame: 225
     play_frames: 1000

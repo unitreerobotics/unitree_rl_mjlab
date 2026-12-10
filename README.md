@@ -3,24 +3,46 @@
 [中文](README_zh.md)
 
 This branch brings whole-body motion tracking with [SuperMimic](https://github.com/HybridRobotics/supermimic)
-(differentiable world model + actor-critic) to the Unitree **H2X (31 DoF)**: a single policy tracks all
-77 retargeted LAFAN1 motions and runs on the real robot.
+(differentiable world model + actor-critic) to the Unitree **H2X (31 DoF)**: a single policy tracks 891
+retargeted 100STYLE motion clips (about 21 h) and runs on the real robot. The repository includes 10 of these clips
+(the 10 deployed motions) and the model trained on all 891.
 
 The repository contains the full training code, the motion data, trained models and the deployment program.
 With an H2X you can:
 
-* **deploy the included policies** directly ([section 4](#4-deployment)), or
-* **train your own policy** ([section 2](#2-training)), export it and deploy it the same way.
+* **deploy the included policies** directly ([section 5](#5-deployment)), or
+* **train your own policy** ([section 3](#3-training)), export it and deploy it the same way.
 
-## 1. Project layout
+## 1. Results: reference vs real robot
+
+
+Left: the 100STYLE reference motion replayed in MuJoCo; right: the same policy running the same 20 s segment on
+the real H2X. Both sides are aligned at the start of the motion. Click a GIF for the full video (20 s each).
+
+| March | Morris |
+|---|---|
+| [![March](supermimic_H2X/video/compare/01_march.gif)](supermimic_H2X/video/compare/01_march.mp4) | [![Morris](supermimic_H2X/video/compare/02_morris.gif)](supermimic_H2X/video/compare/02_morris.mp4) |
+| **Skip** | **FlickLegs** |
+| [![Skip](supermimic_H2X/video/compare/03_skip.gif)](supermimic_H2X/video/compare/03_skip.mp4) | [![FlickLegs](supermimic_H2X/video/compare/04_flick_legs.gif)](supermimic_H2X/video/compare/04_flick_legs.mp4) |
+| **SwingShoulders** | **Punch** |
+| [![SwingShoulders](supermimic_H2X/video/compare/05_swing_shoulders.gif)](supermimic_H2X/video/compare/05_swing_shoulders.mp4) | [![Punch](supermimic_H2X/video/compare/06_punch.gif)](supermimic_H2X/video/compare/06_punch.mp4) |
+| **KarateChop** | **Flapping** |
+| [![KarateChop](supermimic_H2X/video/compare/07_karate_chop.gif)](supermimic_H2X/video/compare/07_karate_chop.mp4) | [![Flapping](supermimic_H2X/video/compare/08_flapping.gif)](supermimic_H2X/video/compare/08_flapping.mp4) |
+| **SwingArmsRound** | **GracefulArms** |
+| [![SwingArmsRound](supermimic_H2X/video/compare/09_swing_arms_round.gif)](supermimic_H2X/video/compare/09_swing_arms_round.mp4) | [![GracefulArms](supermimic_H2X/video/compare/10_graceful_arms.gif)](supermimic_H2X/video/compare/10_graceful_arms.mp4) |
+
+The raw footage is in `supermimic_H2X/video/sim/` (reference replay) and `supermimic_H2X/video/real/` (camera), with
+matching file names.
+
+## 2. Project layout
 
 ```
 unitree_rl_mjlab/
 ├── supermimic_H2X/                 # TRAINING (own Python environment)
 │   ├── env.sh                      #   source before every command; sets PYTHONPATH and $PY
-│   ├── data/                       #   77 LAFAN1 motions retargeted to H2X (.npz, 50 fps)
-│   ├── model/                      #   trained model: actor.pt, world_model.pt, run_config.json, eval_77_clips.csv
-│   ├── video/                      #   videos: compare/ (sim | real side by side), sim/, real/
+│   ├── data/                       #   10 100STYLE clips retargeted to H2X (.npz, 50 fps; the 10 deployed motions)
+│   ├── model/                      #   trained model: actor.pt, world_model.pt, run_config.json, eval_20_clips.csv
+│   ├── video/                      #   videos: compare/ (reference | real side by side), sim/ (reference), real/
 │   ├── mjlab_research/             #   mjlab (MuJoCo-Warp simulation and RL environments)
 │   │   └── src/mjlab/
 │   │       ├── asset_zoo/robots/h2x/       # H2X model h2x.xml, meshes, motor parameters actuators.json
@@ -49,9 +71,9 @@ supermimic_H2X training ──> checkpoint ──export_onnx.py──> policy_mo
                                                            ──> deploy/robots/h2x ──> sim2sim ──> real robot
 ```
 
-## 2. Training
+## 3. Training
 
-### 2.1 Environment
+### 3.1 Environment
 
 **Requirements**: Linux, an NVIDIA GPU (24 GB or more, RTX 4090 recommended), [uv](https://docs.astral.sh/uv/).
 uv installs Python 3.13. Training uses the environment of `supermimic_H2X/`, independent of the original
@@ -86,19 +108,21 @@ $PY -m pytest -q tests
 
 **All commands in this section run in `supermimic_H2X/supermimic/` after `source ../env.sh`.**
 
-### 2.2 Train from the data
+### 3.2 Train from the data
 
-Train from scratch on all 77 motions (about 0.13 s per iteration on an RTX 4090; 60k iterations ≈ 2.2 h):
+Train from scratch. The included model was trained with this command on all 891 100STYLE clips (about 0.16 s per
+iteration on an RTX 4090 D) and is the checkpoint at iteration 31,325. The repository includes only 10 clips, so the
+command below trains on those 10; point `--motion-file` at your own npz files to train on your data (see 3.4):
 
 ```bash
 $PY src/supermimic/scripts/train.py SuperMimic-GenCoord-H2X \
   --num-envs 4096 --motion-file "../data/*.npz" \
-  --runner.run-name lafan77 \
+  --runner.run-name style100 \
   --runner.actor-obs proprio --runner.history-length 10 \
   --runner.optimizer adam --runner.action-noise-std 0.1 \
-  --runner.lr-schedule cosine --runner.lr-decay-iterations 50000 --runner.lr-final-ratio 0.03 \
+  --runner.lr-schedule cosine --runner.lr-decay-iterations 30000 --runner.lr-final-ratio 0.03 \
   --runner.reset-bin-duration-s 1.0 \
-  --runner.max-iterations 60000 \
+  --runner.max-iterations 35000 \
   --runner.log-interval 10 --runner.save-interval 1000 --runner.keep-last-checkpoints 10
 ```
 
@@ -149,23 +173,23 @@ uv run --no-sync --with "setuptools<81" tensorboard \
 Watch `Mean reward`, `Train/normalized_step_reward`, `Metrics/motion/error_{body_pos,joint_pos}` and
 `Loss/state` (world-model error).
 
-### 2.3 Test a model
+### 3.3 Test a model
 
-**Evaluate** (77 motions take about 10 min on one 4090):
+**Evaluate:**
 
 ```bash
 $PY src/supermimic/scripts/evaluate.py SuperMimic-GenCoord-H2X \
-  --checkpoint ../model --motion-file "../data/*.npz" --output ../model/eval.json
+  --checkpoint ../model --motion-file "../data/100STYLE_March_FR.npz,../data/100STYLE_Punch_TR1.npz" --output ../model/eval.json
 ```
 
-Prints success rate, normalized return and errors. `--motion-file` can also list a few motions, e.g.
-`"../data/walk1_subject1.npz,../data/dance1_subject3.npz"`.
+Prints success rate, normalized return and errors. `--motion-file` takes a few clips, or `"../data/*.npz"` for all
+10 included clips.
 
 **Replay in the browser:**
 
 ```bash
 $PY src/supermimic/scripts/play.py SuperMimic-GenCoord-H2X \
-  --checkpoint ../model --motion-file ../data/dance1_subject3.npz
+  --checkpoint ../model --motion-file ../data/100STYLE_Punch_TR1.npz
 ```
 
 The terminal prints the address (port 8080 by default, change with `--port`).
@@ -174,7 +198,7 @@ The terminal prints the address (port 8080 by default, change with `--port`).
 
 ```bash
 MUJOCO_GL=egl $PY src/supermimic/scripts/record_rollout.py SuperMimic-GenCoord-H2X \
-  --checkpoint ../model --motion-file ../data/dance1_subject3.npz \
+  --checkpoint ../model --motion-file ../data/100STYLE_Punch_TR1.npz \
   --duration-s 30 --output ../video/my_rollout.mp4
 ```
 
@@ -183,7 +207,7 @@ Choose the start with `--start-frame` or `--start-s`; if the robot falls, record
 `--checkpoint` can also point to your own checkpoint directory
 (`supermimic/logs/SuperMimic-GenCoord-H2X/<run>/checkpoints/model_<iter>`).
 
-### 2.4 Your own motion data
+### 3.4 Your own motion data
 
 The format is mjlab's `.npz`, 50 fps, joint order as in `h2x.xml`:
 
@@ -204,7 +228,7 @@ $PY src/supermimic/scripts/clip_motion_to_limits.py SuperMimic-GenCoord-H2X \
   --input ../data/my_motion.npz --output ../data/my_motion_clipped.npz
 ```
 
-### 2.5 Robot and training setup
+### 3.5 Robot and training setup
 
 - **Control**: the policy drives 23 joints (12 legs, 3 waist, 8 upper and lower arms); the 2 head and 6 wrist
   joints follow the reference.
@@ -214,65 +238,34 @@ $PY src/supermimic/scripts/clip_motion_to_limits.py SuperMimic-GenCoord-H2X \
   These parameters are fed to the world model as sim context. The action-rate penalty is higher than in the
   original G1 recipe to reduce jitter.
 
-## 3. Results
+## 4. Training scale and evaluation
 
-### 3.1 Simulation vs real robot
-
-Left: simulation (MuJoCo); right: real robot. Click a GIF for the full video (about 20–23 s).
-
-| Walk with raised fists | Dance, hand on head |
-|---|---|
-| [![Walk with raised fists](supermimic_H2X/video/compare/2_push_fist_walk.gif)](supermimic_H2X/video/compare/2_push_fist_walk.mp4) | [![Dance, hand on head](supermimic_H2X/video/compare/4_dance_hand_head.gif)](supermimic_H2X/video/compare/4_dance_hand_head.mp4) |
-| **Dance, wave and squat** | **Dance with large twists** |
-| [![Dance, wave and squat](supermimic_H2X/video/compare/5_dance_wave_squat.gif)](supermimic_H2X/video/compare/5_dance_wave_squat.mp4) | [![Dance with large twists](supermimic_H2X/video/compare/6_dance_big_twist.gif)](supermimic_H2X/video/compare/6_dance_big_twist.mp4) |
-
-The raw footage is in `supermimic_H2X/video/sim/` (screen recordings) and `supermimic_H2X/video/real/` (camera),
-with matching file names. [`model_rollout_dance1_subject3.mp4`](supermimic_H2X/video/model_rollout_dance1_subject3.mp4)
-shows the model tracking all of `dance1_subject3` (131 s) in physics simulation; left the policy, right the reference.
-
-### 3.2 Training scale
+### 4.1 Training scale
 
 | Item | Value |
 |---|---|
-| Hardware | one RTX 4090 |
-| Training data | all 77 LAFAN1 motions, about 4.6 h (50 fps, 827k frames) |
+| Hardware | one RTX 4090 D (24 GB) |
+| Training data | 891 100STYLE clips, about 21.3 h (50 fps, 3.83M frames; 10 of them included in the repository) |
 | Parallel environments | 4096 |
-| Training time | 33,000 iterations, about 70 min |
-| Simulated experience | about 135M steps (4096 environments × one step per iteration), about 750 h of robot motion |
+| Training time | 31,325 iterations, about 1 h 22 min |
+| Simulated experience | about 128M steps (4096 environments × one step per iteration), about 710 h of robot motion |
 
-### 3.3 Evaluation
+### 4.2 Evaluation
 
-Every motion plays from the first to the last frame; all randomization at nominal values, no observation noise,
-deterministic actions. A run fails (falls) when root height or orientation leaves the reference by more than a
-threshold.
-
-The project covers flat-ground motions only. The `obstacles` category (climbing over obstacles, needs obstacle
-terrain, 17 clips) is out of scope and excluded below, leaving 60 motions (about 3.6 h):
+Evaluated on 20 showcase clips, each played from the first to the last frame; all randomization at nominal
+values, no observation noise, deterministic actions. A run fails (falls) when root height or orientation leaves
+the reference by more than a threshold.
 
 | Success (no fall) | Normalized return | Body position error | Body orientation error | Joint angle error |
 |---|---|---|---|---|
-| 59/60 (98%) | 0.772 | 0.053 m | 0.149 rad | 0.677 rad |
+| 20/20 (100%) | 0.800 | 0.043 m | 0.113 rad | 0.539 rad |
 
-By category:
+Per-clip results: `supermimic_H2X/model/eval_20_clips.csv`.
 
-| Category | Clips | Success | Normalized return | Best two |
-|---|---|---|---|---|
-| walk | 12 | 12 | 0.848 | walk4_subject1, walk1_subject1 |
-| aiming | 5 | 5 | 0.824 | aiming1_subject1, aiming2_subject3 |
-| push / pushAndFall / pushAndStumble | 6 | 6 | 0.78–0.90 | push1_subject2, pushAndFall1_subject1 |
-| multipleActions | 4 | 4 | 0.764 | multipleActions1_subject4, multipleActions1_subject2 |
-| fight / fightAndSports | 5 | 5 | 0.75–0.76 | fight1_subject5, fightAndSports1_subject4 |
-| jumps | 3 | 3 | 0.757 | jumps1_subject1, jumps1_subject5 |
-| sprint / run | 6 | 6 | 0.72–0.74 | sprint1_subject2, run1_subject2 |
-| ground / fallAndGetUp | 11 | 11 | 0.72–0.73 | ground1_subject1, fallAndGetUp3_subject1 |
-| dance | 8 | 7 | 0.724 | dance1_subject3, dance2_subject3 |
+**Limitations**: the evaluation covers the 20 showcase clips only, not all 891; generalization to motions outside
+the training set has not been tested.
 
-Per-clip results: `supermimic_H2X/model/eval_77_clips.csv`.
-
-**Limitations**: flat-ground motions only (the `obstacles` category needs obstacle terrain); generalization to
-motions outside the training set has not been tested.
-
-## 4. Deployment
+## 5. Deployment
 
 The controller runs on a PC connected to the robot by Ethernet (or to the bundled MuJoCo simulator) and talks
 Unitree DDS. Everything it needs is in `deploy/robots/h2x/`: the trained policies (ONNX), the reference motions
@@ -289,34 +282,34 @@ Passive ──L2+Up──> FixStand ──(motion key)──> SuperMimic motion 
 * **SuperMimic motions** — ten motions, each started from FixStand by a key combination. When a motion
   finishes, the controller switches back to FixStand.
 
-### 4.1 Motions and keys
+### 5.1 Motions and keys
 
 All motion keys work **in FixStand only**. Hold the shoulder button first, then press the second key.
 
-| Key | Motion | Length | Policy / reference |
+| Key | Motion | Length | Reference clip |
 |---|---|---|---|
-| **R2 + A** | Walking (LAFAN1 walk1_subject2, 7.8–34.8 s) | 27 s | `walk1_subject2` |
-| **R1 + Up** | Walk and turn | 20 s | `lafan_multi` / walk4_subject1 |
-| **R1 + Right** | Walk with raised fists | 20 s | `lafan_multi` / push1_subject2 |
-| **R1 + Down** | Push with both arms | 20 s | `lafan_multi` / push1_subject2 |
-| **R1 + Left** | Half-crouch aiming | 20 s | `lafan_multi` / aiming1_subject1 |
-| **R1 + A** | Step, turn and aim | 20 s | `lafan_multi` / aiming1_subject1 |
-| **R1 + X** | Dance, hand on head | 20 s | `lafan_multi` / dance1_subject3 |
-| **R1 + Y** | Dance, wave and squat | 20 s | `lafan_multi` / dance1_subject3 |
-| **L1 + A** | Big leg-extension lunges | 20 s | `lafan_multi` / multipleActions1_subject4 |
-| **L1 + X** | Dance with large twists | 20 s | `lafan_multi` / dance1_subject3 |
+| **R2 + A** | March | 20 s | 100STYLE_March_FR (from 7.3 s) |
+| **R1 + Up** | Morris | 20 s | 100STYLE_Morris_BR (from 55.8 s) |
+| **R1 + Right** | Skip | 20 s | 100STYLE_Skip_BR (from 4.5 s) |
+| **R1 + Down** | FlickLegs | 20 s | 100STYLE_FlickLegs_SR (from 4.9 s) |
+| **R1 + Left** | SwingShoulders | 20 s | 100STYLE_SwingShoulders_FR (from 6.2 s) |
+| **R1 + A** | Punch | 20 s | 100STYLE_Punch_TR1 (from 4.5 s) |
+| **R1 + X** | KarateChop | 20 s | 100STYLE_KarateChop_BR (from 5.7 s) |
+| **R1 + Y** | (unused) | | |
+| **L1 + A** | Flapping | 20 s | 100STYLE_Flapping_FW_seg01 (from 4.3 s) |
+| **L1 + X** | SwingArmsRound | 20 s | 100STYLE_SwingArmsRound_TR1_seg01 (from 31.4 s) |
+| **L1 + Y** | GracefulArms | 20 s | 100STYLE_GracefulArms_FW (from 4.5 s) |
 | **L2 + Up** | Passive → FixStand | | |
 | **L2 + B** | Any state → Passive (damping) | | |
 
-Included policies: `lafan_multi` is `supermimic_H2X/model` exported to ONNX; `walk1_subject2` is a single-clip
-policy for the R2 + A walk.
+All motions share one policy in `deploy/robots/h2x/config/policy/supermimic/100style/` (`supermimic_H2X/model`
+exported to ONNX); each state plays a 20 s window (1000 frames at 50 Hz) of its clip.
 
-> **Safety.** Every motion starts from a pose close to FixStand. Only the R2 + A walking clip is chosen to
-> also *end* still and upright; the other nine end wherever the 20 s segment ends, and FixStand (which
-> has no balance control) may not be able to catch the robot then. On the real robot keep it on a gantry
-> or safety rope, and be ready to press **L2 + B**.
+> **Safety.** Every motion starts from a pose close to FixStand (near the stance, arms down), but each one ends
+> wherever its 20 s window ends, and FixStand (which has no balance control) may not be able to catch the robot
+> then. On the real robot keep it on a gantry or safety rope, and be ready to press **L2 + B**.
 
-### 4.2 Requirements and build
+### 5.2 Requirements and build
 
 * Ubuntu 20.04 / 22.04 PC, x86_64
 * [cyclonedds](https://github.com/eclipse-cyclonedds/cyclonedds.git) and
@@ -332,7 +325,7 @@ cmake .. && make -j
 
 CMake finds unitree_sdk2 in the default prefix or `/opt/unitree_robotics`.
 
-### 4.3 Simulation (sim2sim) — do this first
+### 5.3 Simulation (sim2sim) — do this first
 
 Build the simulator:
 ```bash
@@ -358,7 +351,7 @@ cd deploy/robots/h2x/build && ./h2x_ctrl --network=lo
 Alternative to the band: `enable_elastic_band: 0`, `start_paused: 2` — physics starts only when the
 controller commands joint stiffness (FixStand), so the robot starts standing.
 
-### 4.4 Real robot
+### 5.4 Real robot
 
 1. **Power on suspended.** Hang the robot on the gantry, power it on and wait for `zero-torque` mode.
 2. **Debug mode.** Press **L2 + R2** on the remote. The robot enters `debug mode` (joints damped) and the
@@ -379,7 +372,7 @@ controller commands joint stiffness (FixStand), so the robot starts standing.
 The remote is read from `rt/lowstate` (the Unitree remote paired with the robot). Do not enable
 `virtual_remote_keys` on the robot.
 
-### 4.5 Safety behaviour
+### 5.5 Safety behaviour
 
 | Condition | Action |
 |---|---|
@@ -392,7 +385,7 @@ The remote is read from `rt/lowstate` (the Unitree remote paired with the robot)
 Every motion run is logged to `deploy/robots/h2x/log/supermimic/supermimic_<time>.csv` (reference / command /
 measured joint angles and joint torques per frame).
 
-### 4.6 Deploy your own policy
+### 5.6 Deploy your own policy
 
 1. **Export to ONNX.** Multi-clip training saves only `actor.pt` per checkpoint (small datasets get
    `policy_motion.onnx` automatically). In `supermimic_H2X/supermimic`, after `source ../env.sh`:
@@ -404,7 +397,7 @@ measured joint angles and joint torques per frame).
    ```
    `--clip` can be any training clip; it only goes into graph outputs the controller does not use. With
    onnxruntime installed, the script compares the ONNX graph with the torch policy. (Exporting
-   `--checkpoint ../model` reproduces the included `lafan_multi` policy exactly.)
+   `--checkpoint ../model` gives the included policy.)
 2. **Copy the reference clips** you want to play from `supermimic_H2X/data/` (or your own, clipped with
    `clip_motion_to_limits.py`) to `deploy/robots/h2x/config/policy/supermimic/my_policy/params/`.
 3. **Add a state** per motion to `deploy/robots/h2x/config/config.yaml`:
@@ -428,7 +421,7 @@ measured joint angles and joint torques per frame).
    States sharing a policy or npz load it once.
 4. **Sim2sim first (4.3), then the real robot (4.4).**
 
-### 4.7 Policy interface
+### 5.7 Policy interface
 
 `policy_motion.onnx` — inputs `obs[1,1590]`, `time_step[1,1]`; output `actions[1,23]` (the other outputs
 are not used). The ONNX metadata carries the joint names, kp/kd, default pose and action scales; the
@@ -450,7 +443,7 @@ motor order (legs 0–11, waist 12–14, left arm 15–21, right arm 22–28, he
 `sim/actuators.json` (training armature, joint friction/damping and contact parameters; 31 motors in SDK order;
 1 ms step — the simulator applies PD in its own 1 kHz thread).
 
-## 5. Other robots
+## 6. Other robots
 
 Velocity tracking and motion imitation training and deployment for the other robots (GO2, A2, AS2, G1, R1,
 H1_2, H2) in `src/`, `scripts/` and `deploy/robots/` are unchanged from unitree_rl_mjlab; see the
@@ -478,7 +471,7 @@ Also used or referenced:
 - [rsl_rl](https://github.com/leggedrobotics/rsl_rl.git): reinforcement learning algorithms.
 - Acknowledged by SuperMimic: [ControlVAE](https://github.com/heyuanYao-pku/Control-VAE),
   [robotic_world_model](https://github.com/leggedrobotics/robotic_world_model), [DreamerV3](https://github.com/danijar/dreamerv3).
-- [LAFAN1](https://github.com/ubisoft/ubisoft-laforge-animation-dataset) (Ubisoft La Forge, CC BY-NC-ND 4.0): original motion capture of the motion data.
+- [100STYLE](https://www.ianxmason.com/100style/) (Mason, Starke, Komura, 2022): original motion capture of the motion data.
 
 If you use this repository, please cite SuperMimic and mjlab:
 
@@ -495,8 +488,9 @@ If you use this repository, please cite SuperMimic and mjlab:
 }
 ```
 
-When using the LAFAN1 motions, follow its license and cite: Harvey et al., *Robust Motion In-betweening*,
-ACM TOG (SIGGRAPH) 2020.
+When using the 100STYLE motions, follow its license and cite: Mason, Starke, Komura, *Real-Time Style Modelling
+of Human Locomotion via Feature-Wise Transformations and Local Motion Phases*, Proc. ACM Comput. Graph. Interact.
+Tech. (I3D) 2022.
 
 ## 📄 License
 
