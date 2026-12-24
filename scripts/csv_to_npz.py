@@ -59,6 +59,8 @@ class MotionLoader:
           max_rows=self.line_range[1] - self.line_range[0] + 1,
         )
       )
+    if motion.ndim != 2 or motion.shape[0] < 2:
+      raise ValueError("Motion requires at least two input frames.")
     motion = motion.to(torch.float32).to(self.device)
     # motion[:, 2] -= 0.05
     self.motion_base_poss_input = motion[:, :3]
@@ -77,6 +79,8 @@ class MotionLoader:
       0, self.duration, self.output_dt, device=self.device, dtype=torch.float32
     )
     self.output_frames = times.shape[0]
+    if self.output_frames < 2:
+      raise ValueError("Velocity estimation requires at least two output frames.")
     index_0, index_1, blend = self._compute_frame_blend(times)
     self.motion_base_poss = self._lerp(
       self.motion_base_poss_input[index_0],
@@ -146,6 +150,11 @@ class MotionLoader:
     Returns:
       shape (B, 3).
     """
+    if rotations.shape[0] == 2:
+      # Both endpoints share the only available one-step difference.
+      q_rel = quat_mul(rotations[1:], quat_conjugate(rotations[:1]))
+      return (axis_angle_from_quat(q_rel) / dt).repeat(2, 1)
+
     q_prev, q_next = rotations[:-2], rotations[2:]
     q_rel = quat_mul(q_next, quat_conjugate(q_prev))  # shape (B−2, 4)
 
