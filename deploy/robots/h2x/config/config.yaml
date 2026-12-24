@@ -142,32 +142,6 @@ FSM:
       right_shoulder_yaw_joint: [180.0, 10.0]
       right_elbow_joint: [150.0, 8.0]
 
-  # Settings shared by every SuperMimic state; a state's own block overrides them.
-  SuperMimic_common:
-    entry_blend_s: 0.5
-    end_state: FixStand
-    ref_deviation: {enable: true, grav_z: -0.5, frames: 5, grace_ticks: 25}
-    tilt_grav_z: -0.5
-    record_dir: log/supermimic
-    # Arms follow the reference directly (not the policy action), with stiffer gains.
-    direct_reference_joints: [
-      left_shoulder_pitch_joint, left_shoulder_roll_joint, left_shoulder_yaw_joint, left_elbow_joint,
-      right_shoulder_pitch_joint, right_shoulder_roll_joint, right_shoulder_yaw_joint, right_elbow_joint,
-    ]
-    # Gain overrides {joint: [kp, kd]} on top of the training gains. head_pitch is stiffer so the
-    # head does not droop; head_yaw keeps the training gains (with kd ~10 its small inertia
-    # rings under the simulator's 1 kHz PD).
-    gain_override:
-      head_pitch_joint: [100.5, 10.9]
-      left_shoulder_pitch_joint: [200.0, 12.0]
-      left_shoulder_roll_joint: [180.0, 10.0]
-      left_shoulder_yaw_joint: [180.0, 10.0]
-      left_elbow_joint: [150.0, 8.0]
-      right_shoulder_pitch_joint: [200.0, 12.0]
-      right_shoulder_roll_joint: [180.0, 10.0]
-      right_shoulder_yaw_joint: [180.0, 10.0]
-      right_elbow_joint: [150.0, 8.0]
-
   # One SuperMimic-GenCoord-H2X policy trained on the 891 100STYLE clips retargeted to H2X; every state
   # plays a 20 s window (1000 frames at 50 Hz) of one clip. Each window starts near the FixStand pose with the
   # arms down, so FixStand can hand over. Windows end wherever the 20 s end.
