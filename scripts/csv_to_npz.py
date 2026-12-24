@@ -207,6 +207,12 @@ def run_sim(
 
   robot: Entity = scene["robot"]
   robot_joint_indexes = robot.find_joints(joint_names, preserve_order=True)[0]
+  # A single CSV joint column would otherwise broadcast to every selected joint.
+  joint_count = motion.motion_dof_poss.shape[1]
+  if joint_count != len(robot_joint_indexes):
+    raise ValueError(
+      f"{input_file}: expected {len(robot_joint_indexes)} joint columns, got {joint_count}"
+    )
 
   log: dict[str, Any] = {
     "fps": [output_fps],
