@@ -1,3 +1,5 @@
+import math
+from fractions import Fraction
 from pathlib import Path
 from typing import Any, Literal
 
@@ -73,10 +75,13 @@ class MotionLoader:
 
   def _interpolate_motion(self):
     """Interpolates the motion to the output fps."""
-    times = torch.arange(
-      0, self.duration, self.output_dt, device=self.device, dtype=torch.float32
+    # Count samples in [0, duration) before rounding timestamps to float32.
+    rate_ratio = Fraction(str(self.output_fps)) / Fraction(str(self.input_fps))
+    self.output_frames = math.ceil((self.input_frames - 1) * rate_ratio)
+    times = (
+      torch.arange(self.output_frames, device=self.device, dtype=torch.float32)
+      / self.output_fps
     )
-    self.output_frames = times.shape[0]
     index_0, index_1, blend = self._compute_frame_blend(times)
     self.motion_base_poss = self._lerp(
       self.motion_base_poss_input[index_0],
